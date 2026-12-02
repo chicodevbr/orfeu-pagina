@@ -76,6 +76,7 @@
 
       <p class="secao"><span class="secao-n">03</span>Veredito</p>
       <div id="veredito" aria-live="polite"></div>
+      <button id="comprei" class="botao botao-principal" type="button" hidden>Comprei</button>
       <button id="voltar" class="botao" type="button">← Outro disco</button>
     </section>
 
@@ -97,8 +98,15 @@
         som limpo · VG chiado em trechos calmos · G+/G chiado constante, só se for raro · F/P passa</p>
     </details>
 
+    <details id="compras-aparelho">
+      <summary><span class="secao-n">05</span>Compras deste aparelho <span id="compras-n" class="contador"></span></summary>
+      <p class="tecnico">Cada compra abre o cadastro no GitHub. Sem sinal, ela fica aqui até você
+        mandar.</p>
+      <ul id="compras"></ul>
+    </details>
+
     <details id="ajustes">
-      <summary><span class="secao-n">05</span>Ajustes deste aparelho</summary>
+      <summary><span class="secao-n">06</span>Ajustes deste aparelho</summary>
       <label class="rotulo" for="orcamento">Saldo do mês para discos (R$, fica só aqui)</label>
       <input id="orcamento" class="campo" type="number" inputmode="decimal" min="0" step="1"
              placeholder="sem limite">

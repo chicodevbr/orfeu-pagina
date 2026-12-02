@@ -221,6 +221,28 @@ select.campo {
   cursor: pointer;
 }
 .botao:active { background: var(--texto); color: var(--fundo); }
+.botao-principal { background: var(--acento); color: var(--acento-texto); font-size: 15px; }
+.botao-principal + .botao { margin-top: var(--e-2); }
+
+/* Compras guardadas no aparelho, à espera de sinal. */
+.contador:not(:empty) { margin-left: var(--e-1); padding: 0 5px; background: var(--acento); color: var(--acento-texto); }
+#compras { list-style: none; padding: 0; margin: var(--e-2) 0 0; }
+#compras li { display: flex; align-items: center; gap: var(--e-2); padding: var(--e-2) 0; border-bottom: 1px solid var(--linha-fraca); font-size: var(--t-detalhe); }
+#compras li span { flex: 1; min-width: 0; }
+#compras a, #compras button {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--e-2);
+  border: var(--filete);
+  background: transparent;
+  color: var(--texto);
+  font-family: var(--mono);
+  font-size: var(--t-codigo);
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+}
 
 /* Chave (pix, promo): caixa mono que vira bloco rosa quando ligada. */
 .chaves { display: flex; gap: var(--e-2); margin-top: var(--e-3); }

@@ -7,6 +7,8 @@
   var base = null;
   var indice = [];
   var atual = null; // disco do catálogo, ou {manual: true}
+  var ultimo = null; // o último veredito mostrado, para o "Comprei"
+  var REPOSITORIO = "https://github.com/chicodevbr/orfeu";
 
   var $ = function (id) { return document.getElementById(id); };
   var q = $("q");
@@ -126,6 +128,8 @@
   function avaliar() {
     var saida = $("veredito");
     saida.innerHTML = "";
+    ultimo = null;
+    $("comprei").hidden = true;
     if (!atual || !base) return;
     var etiqueta = numero("preco");
     if (etiqueta === null) {
@@ -146,6 +150,8 @@
     if (!atual.manual && disco.ref !== atual.ref) delete disco.ref_data;
 
     var v = O.avaliar(disco, base, config);
+    ultimo = { disco: disco, v: v, etiqueta: etiqueta };
+    $("comprei").hidden = !(disco.artista && disco.titulo);
     var classe = "v-" + O.chave(v.nome).replace(/ /g, "-");
     // Etiqueta cheia na cor do veredito + placa com o número que decide (teto ou aposta).
     var bloco = texto("div", null, "veredito " + classe);
@@ -185,6 +191,82 @@
       saida.appendChild(av);
     }
   }
+
+  // "Comprei": abre a issue "Novo disco" já preenchida no repositório privado e guarda a compra
+  // no aparelho (sem sinal, ela espera na lista "Compras deste aparelho").
+  function urlCadastro(u) {
+    var d = u.disco, v = u.v;
+    var campos = {
+      template: "novo-disco.yml",
+      title: "Novo disco: " + d.artista + " – " + d.titulo,
+      artista: d.artista,
+      titulo: d.titulo,
+      etiqueta: String(u.etiqueta).replace(".", ","),
+      pagamento: $("pix").checked ? "pix" : "dinheiro",
+      estado_disco: d.estado || "",
+      discogs: d.discogs ? String(d.discogs) : "",
+      veredito: v.nome,
+      teto: v.teto !== null ? String(v.teto).replace(".", ",") : "",
+      razoes: v.razoes.map(function (r) { return r.nome + (r.forca === "forte" ? "" : " (fraca)"); }).join(", "),
+    };
+    return REPOSITORIO + "/issues/new?" + Object.keys(campos)
+      .filter(function (k) { return campos[k]; })
+      .map(function (k) { return k + "=" + encodeURIComponent(campos[k]); })
+      .join("&");
+  }
+
+  function compras() {
+    try { return JSON.parse(guardado("compras") || "[]"); } catch (e) { return []; }
+  }
+
+  function guardarCompras(lista) {
+    guardado("compras", lista.length ? JSON.stringify(lista) : null);
+    desenharCompras();
+  }
+
+  function desenharCompras() {
+    var lista = compras();
+    var ul = $("compras");
+    ul.innerHTML = "";
+    $("compras-n").textContent = lista.length ? String(lista.length) : "";
+    if (!lista.length) {
+      ul.appendChild(texto("li", "Nenhuma compra guardada.", "vazio"));
+      return;
+    }
+    lista.forEach(function (c, i) {
+      var li = texto("li");
+      li.appendChild(texto("span", c.quando + " · " + c.rotulo));
+      var enviar = texto("a", "Cadastrar");
+      enviar.href = c.url;
+      enviar.target = "_blank";
+      enviar.rel = "noopener";
+      var apagar = texto("button", "Feito");
+      apagar.type = "button";
+      apagar.setAttribute("aria-label", "Tirar da lista: " + c.rotulo);
+      apagar.addEventListener("click", function () {
+        var nova = compras();
+        nova.splice(i, 1);
+        guardarCompras(nova);
+      });
+      li.appendChild(enviar);
+      li.appendChild(apagar);
+      ul.appendChild(li);
+    });
+  }
+
+  $("comprei").addEventListener("click", function () {
+    if (!ultimo) return;
+    var url = urlCadastro(ultimo);
+    var lista = compras();
+    lista.unshift({
+      quando: new Date().toLocaleDateString("pt-BR"),
+      rotulo: ultimo.disco.artista + " – " + ultimo.disco.titulo + " · " + O.reais(ultimo.etiqueta),
+      url: url,
+    });
+    guardarCompras(lista);
+    window.open(url, "_blank", "noopener");
+  });
+  desenharCompras();
 
   var espera = null;
   q.addEventListener("input", function () {
