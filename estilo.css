@@ -306,6 +306,12 @@ select.campo {
 .cartao-corpo .artista { margin: 0; font-size: var(--t-texto); }
 .cartao-corpo .tecnico { margin: var(--e-1) 0 0; }
 .faixas { margin: var(--e-2) 0 0; padding-top: var(--e-2); border-top: 1px solid var(--linha-fraca); font-size: var(--t-detalhe); }
+.referencia { margin: var(--e-1) 0 0; font-size: var(--t-detalhe); color: var(--texto-2); }
+/* Links de conferência: sublinhado em tinta; o rosa entra só como fundo, no foco. */
+.conferir { margin: var(--e-2) 0 0; }
+.conferir:empty { display: none; }
+.conferir a { color: var(--texto); text-decoration: underline; text-underline-offset: 3px; }
+.conferir a:focus-visible, .conferir a:hover { background: var(--acento); color: var(--tinta); }
 
 /* Preço: grade de filetes; a etiqueta em letra larga. */
 .painel-preco { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: var(--filete); }

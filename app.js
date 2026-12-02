@@ -68,7 +68,7 @@
       botao.type = "button";
       botao.appendChild(texto("span", d.a + " – " + d.t, "titulo"));
       var detalhe = [d.ano, d.selo, d.catno].filter(Boolean).join(" · ");
-      if (d.ref) detalhe += " · menor " + O.reais(d.ref);
+      if (d.ref) detalhe += " · a partir de " + O.reais(d.ref);
       if (base.tenho(d.ka, d.kt)) detalhe += " · já tenho";
       botao.appendChild(texto("span", detalhe, "tecnico"));
       botao.addEventListener("click", function () { abrir(d); });
@@ -103,8 +103,8 @@
       corpo.appendChild(texto("h2", disco.t));
       corpo.appendChild(texto("p", disco.a, "artista"));
       var edicao = [disco.ano, disco.selo, disco.catno].filter(Boolean).join(" · ");
-      if (disco.ref) edicao += (edicao ? " · " : "") + "menor " + O.reais(disco.ref);
       if (edicao) corpo.appendChild(texto("p", edicao, "tecnico"));
+      if (disco.ref) corpo.appendChild(texto("p", referencia(disco), "referencia"));
       if (disco.dest && disco.dest.length) {
         corpo.appendChild(texto("p", "Faixas fortes: " + disco.dest.join("; "), "faixas"));
       }
@@ -116,8 +116,44 @@
     $("preco").value = "";
     $("promo").checked = false;
     $("estado").value = "VG+";
+    desenharConferir();
     (atual.manual ? $("m-artista") : $("preco")).focus();
     avaliar();
+  }
+
+  // O preço de referência é o anúncio mais barato do Discogs: quase sempre a cópia pior (sem capa,
+  // riscada) ou de fora. Serve de piso, não de preço de um disco bom.
+  function referencia(disco) {
+    var quantos = disco.nv > 1 ? "o mais barato de " + disco.nv + " à venda" : "o único à venda";
+    return "Discogs: " + O.reais(disco.ref) + ", " + quantos +
+      (disco.ref_data ? " (" + disco.ref_data + ")" : "") +
+      ". É o piso, quase sempre a cópia pior; um disco bom costuma valer mais.";
+  }
+
+  // Busca já preenchida no Discogs, Enjoei e Mercado Livre, para conferir com sinal.
+  function desenharConferir() {
+    var p = $("conferir");
+    p.innerHTML = "";
+    var artista = atual && atual.manual ? $("m-artista").value : (atual ? atual.a : "");
+    var titulo = atual && atual.manual ? $("m-titulo").value : (atual ? atual.t : "");
+    var termo = [artista, titulo].filter(Boolean).join(" ").trim();
+    if (!termo) return;
+    var q = encodeURIComponent(termo + " vinil");
+    var links = [
+      ["Discogs", atual.discogs ? "https://www.discogs.com/release/" + atual.discogs
+        : "https://www.discogs.com/search/?type=all&q=" + encodeURIComponent(termo)],
+      ["Enjoei", "https://www.enjoei.com.br/s?q=" + q],
+      ["Mercado Livre", "https://lista.mercadolivre.com.br/" + q],
+    ];
+    p.appendChild(document.createTextNode("Conferir preços (com sinal): "));
+    links.forEach(function (l, i) {
+      if (i) p.appendChild(document.createTextNode(" · "));
+      var a = texto("a", l[0]);
+      a.href = l[1];
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      p.appendChild(a);
+    });
   }
 
   function numero(id) {
@@ -275,6 +311,9 @@
   });
   ["preco", "ref", "m-artista", "m-titulo"].forEach(function (id) {
     $(id).addEventListener("input", avaliar);
+  });
+  ["m-artista", "m-titulo"].forEach(function (id) {
+    $(id).addEventListener("input", desenharConferir);
   });
   ["estado", "pix", "promo"].forEach(function (id) {
     $(id).addEventListener("change", avaliar);
