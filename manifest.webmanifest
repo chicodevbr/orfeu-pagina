@@ -1,0 +1,11 @@
+{
+  "name": "Orfeu",
+  "short_name": "Orfeu",
+  "description": "Boas escolhas no garimpo de discos, sem sinal.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ecebe6",
+  "theme_color": "#0d0d0f",
+  "lang": "pt-BR",
+  "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

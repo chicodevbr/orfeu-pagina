@@ -1,0 +1,218 @@
+/* Orfeu: a página. Busca no catálogo, lê os campos e mostra o veredito (orfeu.js). */
+(function () {
+  "use strict";
+
+  var O = window.Orfeu;
+  var dados = null;
+  var base = null;
+  var indice = [];
+  var atual = null; // disco do catálogo, ou {manual: true}
+
+  var $ = function (id) { return document.getElementById(id); };
+  var q = $("q");
+  var resultados = $("resultados");
+
+  function guardado(chave, valor) {
+    try {
+      if (valor === undefined) return localStorage.getItem(chave);
+      if (valor === null || valor === "") localStorage.removeItem(chave);
+      else localStorage.setItem(chave, valor);
+    } catch (e) { /* armazenamento bloqueado: segue sem */ }
+    return null;
+  }
+
+  function texto(tag, conteudo, classe) {
+    var el = document.createElement(tag);
+    if (conteudo !== undefined) el.textContent = conteudo;
+    if (classe) el.className = classe;
+    return el;
+  }
+
+  function carregar() {
+    fetch("dados.json")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        dados = d;
+        base = new O.Base(d);
+        indice = d.discos.map(function (disco) {
+          var palheiro = [disco.a, disco.t, disco.selo || "", disco.catno || ""].join(" ");
+          return { disco: disco, palheiro: " " + O.chave(palheiro) + " " + (disco.catno || "").replace(/\D/g, "") };
+        });
+        $("estado-dados").textContent =
+          d.discos.length.toLocaleString("pt-BR") + " DISCOS · " + d.gerado_em.split("-").reverse().join(".");
+        if (q.value) buscar();
+      })
+      .catch(function () {
+        $("estado-dados").textContent = "SEM DADOS: ABRA UMA VEZ COM SINAL";
+      });
+  }
+
+  function buscar() {
+    resultados.innerHTML = "";
+    var termo = O.chave(q.value);
+    if (!termo || !dados) return;
+    var palavras = termo.split(" ");
+    var achados = indice.filter(function (item) {
+      return palavras.every(function (p) { return item.palheiro.indexOf(p) >= 0; });
+    });
+    achados.sort(function (a, b) {
+      var ma = a.disco.origem === "meus" ? 0 : 1, mb = b.disco.origem === "meus" ? 0 : 1;
+      return ma - mb || (b.disco.tem || 0) - (a.disco.tem || 0);
+    });
+    achados.slice(0, 30).forEach(function (item) {
+      var d = item.disco;
+      var li = texto("li");
+      var botao = texto("button");
+      botao.type = "button";
+      botao.appendChild(texto("span", d.a + " – " + d.t, "titulo"));
+      var detalhe = [d.ano, d.selo, d.catno].filter(Boolean).join(" · ");
+      if (d.ref) detalhe += " · menor " + O.reais(d.ref);
+      if (base.tenho(d.ka, d.kt)) detalhe += " · já tenho";
+      botao.appendChild(texto("span", detalhe, "tecnico"));
+      botao.addEventListener("click", function () { abrir(d); });
+      li.appendChild(botao);
+      resultados.appendChild(li);
+    });
+    var li = texto("li");
+    var outro = texto("button", "Não achei → avaliar outro disco", "outro");
+    outro.type = "button";
+    outro.addEventListener("click", function () { abrir(null); });
+    li.appendChild(outro);
+    resultados.appendChild(li);
+  }
+
+  function abrir(disco) {
+    atual = disco || { manual: true };
+    $("busca").hidden = true;
+    $("avaliacao").hidden = false;
+    $("manual").hidden = !atual.manual;
+    var ficha = $("ficha");
+    ficha.innerHTML = "";
+    if (atual.manual) {
+      $("m-artista").value = "";
+      $("m-titulo").value = q.value;
+      $("ref").value = "";
+    } else {
+      // Cartão com lombada (selo e catálogo na vertical), como a lombada de um CD.
+      var cartao = texto("div", null, "cartao");
+      var lombada = texto("div", [disco.selo, disco.catno].filter(Boolean).join(" ") || "ORFEU", "lombada");
+      lombada.setAttribute("aria-hidden", "true");
+      var corpo = texto("div", null, "cartao-corpo");
+      corpo.appendChild(texto("h2", disco.t));
+      corpo.appendChild(texto("p", disco.a, "artista"));
+      var edicao = [disco.ano, disco.selo, disco.catno].filter(Boolean).join(" · ");
+      if (disco.ref) edicao += (edicao ? " · " : "") + "menor " + O.reais(disco.ref);
+      if (edicao) corpo.appendChild(texto("p", edicao, "tecnico"));
+      if (disco.dest && disco.dest.length) {
+        corpo.appendChild(texto("p", "Faixas fortes: " + disco.dest.join("; "), "faixas"));
+      }
+      cartao.appendChild(lombada);
+      cartao.appendChild(corpo);
+      ficha.appendChild(cartao);
+      $("ref").value = disco.ref || "";
+    }
+    $("preco").value = "";
+    $("promo").checked = false;
+    $("estado").value = "VG+";
+    (atual.manual ? $("m-artista") : $("preco")).focus();
+    avaliar();
+  }
+
+  function numero(id) {
+    var v = parseFloat(String($(id).value).replace(",", "."));
+    return isNaN(v) ? null : v;
+  }
+
+  function avaliar() {
+    var saida = $("veredito");
+    saida.innerHTML = "";
+    if (!atual || !base) return;
+    var etiqueta = numero("preco");
+    if (etiqueta === null) {
+      saida.appendChild(texto("p", "Digite o preço da etiqueta.", "vazio"));
+      return;
+    }
+    var config = Object.assign({}, dados.config);
+    var orcamento = parseFloat(guardado("orcamento"));
+    if (!isNaN(orcamento) && orcamento > 0) config.orcamento_mes = orcamento;
+    var preco = O.precoComDesconto(etiqueta, config, $("pix").checked);
+    var disco = atual.manual
+      ? { artista: $("m-artista").value, titulo: $("m-titulo").value }
+      : Object.assign({ artista: atual.a, titulo: atual.t }, atual);
+    disco.preco = preco;
+    disco.ref = numero("ref");
+    disco.estado = $("estado").value;
+    disco.promo = $("promo").checked;
+    if (!atual.manual && disco.ref !== atual.ref) delete disco.ref_data;
+
+    var v = O.avaliar(disco, base, config);
+    var classe = "v-" + O.chave(v.nome).replace(/ /g, "-");
+    // Etiqueta cheia na cor do veredito + placa com o número que decide (teto ou aposta).
+    var bloco = texto("div", null, "veredito " + classe);
+    bloco.appendChild(texto("strong", v.nome, "etiqueta"));
+    var placa = texto("div", null, "placa");
+    var decide = v.teto !== null ? ["Teto", v.teto] : ["Aposta até", v.aposta];
+    placa.appendChild(texto("span", O.reais(preco) + " · " + decide[0], "tecnico"));
+    placa.appendChild(texto("span", O.reais(decide[1]), "valor"));
+    bloco.appendChild(placa);
+    saida.appendChild(bloco);
+    saida.appendChild(texto("p", v.motivo, "motivo"));
+
+    var numeros = [];
+    if (preco !== etiqueta) numeros.push("etiqueta " + O.reais(etiqueta) + " → pix " + O.reais(preco));
+    if (v.em_casa) numeros.push("em casa ~" + O.reais(v.em_casa));
+    numeros.push("aposta até " + O.reais(v.aposta));
+    saida.appendChild(texto("p", numeros.join(" · "), "numeros tecnico"));
+
+    if (v.razoes.length) {
+      var ul = texto("ul", null, "razoes");
+      v.razoes.forEach(function (r, i) {
+        var li = texto("li");
+        var fraca = r.forca !== "forte";
+        li.appendChild(texto("span", "R" + (i + 1), "codigo" + (fraca ? " fraca" : "")));
+        var corpo = texto("span");
+        corpo.appendChild(texto("b", r.nome + (fraca ? " (fraca)" : ""), fraca ? "fraca" : ""));
+        corpo.appendChild(document.createTextNode(" " + r.texto));
+        corpo.appendChild(texto("small", r.fonte));
+        li.appendChild(corpo);
+        ul.appendChild(li);
+      });
+      saida.appendChild(ul);
+    }
+    if (v.avisos.length) {
+      var av = texto("ul", null, "avisos");
+      v.avisos.forEach(function (a) { av.appendChild(texto("li", a)); });
+      saida.appendChild(av);
+    }
+  }
+
+  var espera = null;
+  q.addEventListener("input", function () {
+    clearTimeout(espera);
+    espera = setTimeout(buscar, 120);
+  });
+  ["preco", "ref", "m-artista", "m-titulo"].forEach(function (id) {
+    $(id).addEventListener("input", avaliar);
+  });
+  ["estado", "pix", "promo"].forEach(function (id) {
+    $(id).addEventListener("change", avaliar);
+  });
+  $("voltar").addEventListener("click", function () {
+    atual = null;
+    $("avaliacao").hidden = true;
+    $("busca").hidden = false;
+    q.focus();
+    q.select();
+  });
+  var orcamento = $("orcamento");
+  orcamento.value = guardado("orcamento") || "";
+  orcamento.addEventListener("input", function () {
+    guardado("orcamento", orcamento.value);
+    avaliar();
+  });
+
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("sw.js").catch(function () { /* sem offline */ });
+  }
+  carregar();
+})();

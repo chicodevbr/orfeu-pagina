@@ -1,0 +1,281 @@
+/*
+ * Orfeu: razões, travas e veredito, no aparelho (sem rede).
+ *
+ * Espelho de src/orfeu/razoes.py e src/orfeu/veredito.py. Os mesmos casos
+ * (tests/casos_veredito.yaml) rodam nos dois lados; mudou a regra lá, muda aqui.
+ * Funciona no navegador (window.Orfeu) e no Node (require), para os testes.
+ */
+(function (raiz) {
+  "use strict";
+
+  var GOSTO = ["eu amo", "vizinho do meu gosto", "reconhecido", "faixas fortes", "cinema que eu amo"];
+  var SEM_ARTISTA = ["various", "varios", "diversos", "unknown artist"];
+
+  // Forma de comparação: sem acento, minúscula, & = and, sem pontuação; artista sem "the" na frente.
+  function chave(nome, artista) {
+    var texto = String(nome || "")
+      .normalize("NFKD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/&/g, " and ")
+      .replace(/[^\p{L}\p{N}_]+/gu, " ")
+      .trim();
+    if (artista && texto.indexOf("the ") === 0) texto = texto.slice(4);
+    return texto;
+  }
+
+  function arred(x) {
+    return Math.round((x + Number.EPSILON) * 100) / 100;
+  }
+
+  function milhar(n) {
+    return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  }
+
+  function reais(v) {
+    var partes = arred(v).toFixed(2).split(".");
+    return "R$ " + milhar(Number(partes[0])) + "," + partes[1];
+  }
+
+  function Base(dados) {
+    this.artistas = dados.artistas || {};
+    this.albuns = dados.albuns || {};
+    this.cinema = dados.cinema || [];
+    this.colecao = new Set(dados.colecao || []);
+  }
+  Base.prototype.artista = function (nome, k) {
+    return this.artistas[k !== undefined ? k : chave(nome, true)] || null;
+  };
+  Base.prototype.album = function (ka, kt) {
+    return this.albuns[ka + "|" + kt] || null;
+  };
+  Base.prototype.tenho = function (ka, kt) {
+    return this.colecao.has(ka + "|" + kt);
+  };
+  Base.prototype.cinemaDoDisco = function (artista, titulo) {
+    var noTitulo = " " + chave(titulo) + " ";
+    var noArtista = " " + chave(artista) + " ";
+    return this.cinema.filter(function (item) {
+      var onde = item.tipo === "compositor" ? noTitulo + noArtista : noTitulo;
+      return item.termos.some(function (t) {
+        return onde.indexOf(" " + t + " ") >= 0;
+      });
+    });
+  };
+
+  // Chaves do disco: as calculadas no Python (catálogo) ou as daqui (disco digitado).
+  function chaves(disco) {
+    return {
+      ka: disco.ka !== undefined ? disco.ka : chave(disco.artista, true),
+      kt: disco.kt !== undefined ? disco.kt : chave(disco.titulo),
+    };
+  }
+
+  function custoEmCasa(referencia, config) {
+    return arred(referencia + Number(config.frete.brasil));
+  }
+
+  function provavelExterior(referencia, config) {
+    var centavos = Math.round(referencia * 100) % 100;
+    return config.frete.centavos_brasil.indexOf(centavos) < 0;
+  }
+
+  function custoDoExterior(referencia, config) {
+    var f = config.frete;
+    var base = ((referencia + f.exterior) * (1 + f.imposto_exterior)) / (1 - f.icms);
+    return arred(base + f.taxa_correios);
+  }
+
+  function regravacao(disco, base) {
+    var itens = base.cinemaDoDisco(disco.artista, disco.titulo);
+    var noArtista = " " + chave(disco.artista) + " ";
+    for (var i = 0; i < itens.length; i++) {
+      var item = itens[i];
+      if (item.tipo === "filme" && item.compositor && noArtista.indexOf(" " + item.kcompositor + " ") < 0) {
+        return (
+          "possível regravação: a trilha original de " + item.nome + " é de " + item.compositor +
+          ", não de " + disco.artista
+        );
+      }
+    }
+    return "";
+  }
+
+  function limiteAposta(disco, base, config) {
+    var regra = config.aposta;
+    var a = base.artista(disco.artista, chaves(disco).ka) || {};
+    if ((a.o || 0) >= regra.ouvintes_reconhecido) return Number(regra.maximo_reconhecido);
+    var p = Number(a.p || 0);
+    return arred(regra.minimo + (regra.maximo_menor - regra.minimo) * p);
+  }
+
+  function razao(nome, forca, texto, fonte, nivel) {
+    return { nome: nome, forca: forca, texto: texto, fonte: fonte, nivel: nivel || "" };
+  }
+
+  function calcular(disco, base, config) {
+    var r = [];
+    var k = chaves(disco);
+    var semArtista = SEM_ARTISTA.indexOf(chave(disco.artista)) >= 0;
+    var a = semArtista ? {} : base.artista(disco.artista, k.ka) || {};
+    var album = base.album(k.ka, k.kt);
+    var regra = config.eu_amo;
+
+    if (album && (album.pos <= regra.album_top || album.loved)) {
+      r.push(razao("eu amo", "forte",
+        "álbum nº " + album.pos + " da minha vida, " + milhar(album.exec) + " execuções", "Last.fm", "A"));
+    } else if (!semArtista && (a.m || 0) >= regra.artista_execucoes) {
+      r.push(razao("eu amo", "forte", "ouvi " + milhar(a.m) + " vezes " + a.n, "Last.fm", "B"));
+    } else if (!semArtista && (a.m || 0) > 0) {
+      r.push(razao("eu amo", "fraca", "ouvi " + a.m + " vezes " + a.n, "Last.fm", "C"));
+    }
+
+    regra = config.vizinho;
+    var prox = semArtista ? 0 : Number(a.p || 0);
+    if (prox >= regra.fraca) {
+      var viz = (a.v || []).slice(0, 3).join(", ");
+      r.push(razao("vizinho do meu gosto", prox >= regra.forte ? "forte" : "fraca",
+        "proximidade " + prox.toFixed(2) + (viz ? ", perto de " + viz : ""),
+        "ListenBrainz e MusicBrainz (mapa de artistas)"));
+    }
+
+    regra = config.reconhecido;
+    var ouvintes = semArtista ? 0 : a.o || 0;
+    var tem = disco.tem || 0;
+    var partes = [];
+    if (ouvintes >= regra.ouvintes_fraca) partes.push(milhar(ouvintes) + " ouvintes no ListenBrainz");
+    if (tem >= regra.tem_fraca) partes.push(milhar(tem) + " pessoas têm no Discogs");
+    if (partes.length) {
+      var forte = ouvintes >= regra.ouvintes_forte || tem >= regra.tem_forte;
+      r.push(razao("reconhecido", forte ? "forte" : "fraca", partes.join("; "), "ListenBrainz e Discogs"));
+    }
+
+    if (disco.rff) {
+      var texto = disco.ff + " faixas fortes";
+      if (disco.dest && disco.dest.length) texto += ": " + disco.dest.slice(0, 3).join("; ");
+      r.push(razao("faixas fortes", "forte", texto, "Discogs, ListenBrainz e Last.fm"));
+    }
+
+    var cinema = base.cinemaDoDisco(disco.artista, disco.titulo);
+    if (cinema.length) {
+      r.push(razao("cinema que eu amo", "forte",
+        cinema.map(function (c) { return c.nome + " (" + c.tipo + ")"; }).join(", "),
+        "dados/listas/cinema.yaml"));
+    }
+
+    var aposta = limiteAposta(disco, base, config);
+    if (disco.preco <= aposta) {
+      r.push(razao("aposta barata", "fraca", reais(disco.preco) + " ≤ aposta de " + reais(aposta), "config.yaml"));
+    }
+    var emCasa = disco.ref ? custoEmCasa(disco.ref, config) : null;
+    if (emCasa && disco.preco <= emCasa * config.abaixo_do_mercado) {
+      r.push(razao("abaixo do mercado", "forte",
+        reais(disco.preco) + " contra " + reais(emCasa) + " em casa (menor anúncio " + reais(disco.ref) +
+          " + frete)" + (disco.ref_data ? ", " + disco.ref_data : ""),
+        "Discogs (menor anúncio) e frete do config.yaml"));
+    }
+    return r;
+  }
+
+  function deGosto(r) {
+    return GOSTO.indexOf(r.nome) >= 0;
+  }
+
+  function fatorRazoes(razoes, config) {
+    var f = config.teto.razoes;
+    var melhor = 1.0;
+    razoes.forEach(function (r) {
+      if (!deGosto(r) || r.forca !== "forte") return;
+      if (r.nome === "eu amo") melhor = Math.max(melhor, f["eu_amo_" + r.nivel] || f.outra_forte);
+      else if (r.nome === "cinema que eu amo") melhor = Math.max(melhor, f.cinema || f.outra_forte);
+      else melhor = Math.max(melhor, f.outra_forte);
+    });
+    return melhor;
+  }
+
+  function calcularTeto(disco, razoes, config) {
+    if (!disco.ref) return null;
+    var regra = config.teto;
+    var estado = regra.estado[disco.estado || regra.estado_padrao] || 1.0;
+    var teto = custoEmCasa(disco.ref, config) * estado * fatorRazoes(razoes, config);
+    if (regra.maximo) teto = Math.min(teto, Number(regra.maximo));
+    if (config.orcamento_mes) teto = Math.min(teto, Number(config.orcamento_mes));
+    return arred(teto);
+  }
+
+  function precoComDesconto(etiqueta, config, pix) {
+    var desconto = pix === false ? 0 : Number(config.desconto_pix || 0);
+    return arred(etiqueta * (1 - desconto));
+  }
+
+  /*
+   * disco: {artista, titulo, preco, estado, ref, ref_data, tem, quer, ff, rff, dest, nao_oficial,
+   *         promo, ano_edicao, ano_obra, ja_tenho, ka, kt}
+   */
+  function avaliar(disco, base, config) {
+    var razoes = calcular(disco, base, config);
+    var aposta = limiteAposta(disco, base, config);
+    if (config.orcamento_mes) aposta = Math.min(aposta, Number(config.orcamento_mes));
+    var gosto = razoes.filter(deGosto);
+    var forte = gosto.some(function (r) { return r.forca === "forte"; });
+    var teto = forte ? calcularTeto(disco, razoes, config) : gosto.length ? aposta : null;
+    var avisos = [];
+    var emCasa = null;
+    if (disco.ano_edicao && disco.ano_obra && disco.ano_edicao - disco.ano_obra >= 10) {
+      avisos.push("reedição de " + disco.ano_edicao + " (obra de " + disco.ano_obra + ")");
+    }
+    if (!disco.ref) {
+      avisos.push("sem preço de referência no Discogs");
+    } else {
+      emCasa = custoEmCasa(disco.ref, config);
+      avisos.push("em casa: ~" + reais(emCasa) + " (menor anúncio " + reais(disco.ref) + " + frete ~" +
+        reais(config.frete.brasil) + ")");
+      if (provavelExterior(disco.ref, config)) {
+        avisos.push("o menor anúncio parece de fora (centavos quebrados): trazer de lá sairia ~" +
+          reais(custoDoExterior(disco.ref, config)) + ", e no Brasil pode custar mais que a referência");
+      }
+    }
+    if (disco.promo) avisos.push("cópia promocional: pode valer mais que a referência do Discogs");
+    var alerta = regravacao(disco, base);
+    if (alerta) avisos.push(alerta);
+
+    function v(nome, motivo) {
+      return { nome: nome, motivo: motivo, razoes: razoes, avisos: avisos, teto: teto, aposta: aposta, em_casa: emCasa };
+    }
+    var k = chaves(disco);
+    if (disco.ja_tenho || base.tenho(k.ka, k.kt)) return v("Já tenho", "já está na coleção");
+    if (config.teto.estado_ruim.indexOf(disco.estado) >= 0) return v("Passa", "estado " + disco.estado);
+    if (!gosto.length) return v("Passa", "nenhuma razão de gosto");
+    if (disco.nao_oficial) return v("Confira", "lançamento não oficial no Discogs");
+    if (alerta) return v("Confira", alerta);
+    var limite = teto !== null ? teto : aposta;
+    if (forte && teto !== null && disco.preco <= teto) {
+      return v("Pega", reais(disco.preco) + " ≤ teto de " + reais(teto));
+    }
+    var fracao = config.teto.oportunidade;
+    if (forte && disco.ref && fracao && disco.preco <= emCasa * fracao) {
+      return v("Pega", "oportunidade única: " + reais(disco.preco) + " contra ~" + reais(emCasa) +
+        " em casa (acima do teto de " + reais(teto) + ", mas menos da metade do mercado)");
+    }
+    if (disco.preco <= aposta) return v("Aposta", reais(disco.preco) + " ≤ aposta de " + reais(aposta));
+    if (disco.promo || teto === null) {
+      return v("Confira", (disco.promo ? "promo" : "sem referência") + ": " + reais(disco.preco) +
+        " passa de " + reais(limite));
+    }
+    return v("Tá caro", reais(disco.preco) + " passa do teto de " + reais(teto) + " em " + reais(disco.preco - teto));
+  }
+
+  var api = {
+    chave: chave,
+    reais: reais,
+    Base: Base,
+    calcular: calcular,
+    avaliar: avaliar,
+    limiteAposta: limiteAposta,
+    calcularTeto: calcularTeto,
+    custoEmCasa: custoEmCasa,
+    precoComDesconto: precoComDesconto,
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else raiz.Orfeu = api;
+})(this);

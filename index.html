@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ecebe6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d0d0f" media="(prefers-color-scheme: dark)">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Orfeu</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icone.svg">
+  <link rel="preload" href="fontes/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-linha tecnico">
+      <span>ORF—001</span>
+      <svg class="registro" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+        <circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1"></circle>
+        <path d="M7 0v14M0 7h14" stroke="currentColor" stroke-width="1"></path>
+      </svg>
+      <span id="estado-dados">CARREGANDO…</span>
+    </div>
+    <h1 class="marca">ORFEU</h1>
+  </header>
+
+  <main>
+    <section id="busca">
+      <label for="q" class="secao"><span class="secao-n">01</span>Disco na mão</label>
+      <input id="q" class="campo" type="search" autocomplete="off" autocapitalize="off"
+             spellcheck="false" placeholder="artista, título ou nº do selo">
+      <ul id="resultados" aria-live="polite"></ul>
+    </section>
+
+    <section id="avaliacao" hidden>
+      <div id="ficha"></div>
+
+      <div id="manual" hidden>
+        <label class="rotulo" for="m-artista">Artista</label>
+        <input id="m-artista" class="campo" type="text" autocomplete="off">
+        <label class="rotulo" for="m-titulo">Título</label>
+        <input id="m-titulo" class="campo" type="text" autocomplete="off">
+      </div>
+
+      <p class="secao"><span class="secao-n">02</span>Preço e estado</p>
+      <div class="painel-preco">
+        <label class="preco-caixa" for="preco">
+          <span class="tecnico">R$ etiqueta</span>
+          <input id="preco" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0">
+        </label>
+        <div class="preco-lado">
+          <label class="rotulo" for="estado">Estado</label>
+          <select id="estado" class="campo">
+            <option value="M">M</option>
+            <option value="NM">NM</option>
+            <option value="VG+" selected>VG+</option>
+            <option value="VG">VG</option>
+            <option value="G+">G+</option>
+            <option value="G">G</option>
+            <option value="F">F</option>
+            <option value="P">P</option>
+          </select>
+        </div>
+      </div>
+      <div class="linha-ref">
+        <label class="rotulo" for="ref">Menor anúncio no Discogs (R$)</label>
+        <input id="ref" class="campo" type="number" inputmode="decimal" min="0" step="0.01"
+               placeholder="não sei">
+      </div>
+      <div class="chaves">
+        <label class="chave"><input id="pix" type="checkbox" checked><span>Pix −5%</span></label>
+        <label class="chave"><input id="promo" type="checkbox"><span>Promo</span></label>
+      </div>
+
+      <p class="secao"><span class="secao-n">03</span>Veredito</p>
+      <div id="veredito" aria-live="polite"></div>
+      <button id="voltar" class="botao" type="button">← Outro disco</button>
+    </section>
+
+    <details id="checklist">
+      <summary><span class="secao-n">04</span>Checklist de inspeção</summary>
+      <ol>
+        <li><strong>Superfície contra a luz.</strong> Risco que a unha sente pula; marca fina e
+          brilhosa costuma ser só visual.</li>
+        <li><strong>Empenamento.</strong> Olhe de lado, na altura dos olhos: ondulação na borda
+          toca, prato torto não.</li>
+        <li><strong>Rótulo.</strong> Anel de desgaste, escrita, adesivo; confira gravadora e número
+          com o Orfeu.</li>
+        <li><strong>Matriz.</strong> Os números gravados perto do selo dizem a prensagem.</li>
+        <li><strong>Capa e encarte.</strong> Costura aberta, mofo, água; encarte e capa interna
+          presentes.</li>
+        <li><strong>Cheiro.</strong> Mofo forte contamina os outros discos.</li>
+      </ol>
+      <p class="tecnico goldmine">Goldmine: M nunca tocado · NM quase perfeito · VG+ marcas leves,
+        som limpo · VG chiado em trechos calmos · G+/G chiado constante, só se for raro · F/P passa</p>
+    </details>
+
+    <details id="ajustes">
+      <summary><span class="secao-n">05</span>Ajustes deste aparelho</summary>
+      <label class="rotulo" for="orcamento">Saldo do mês para discos (R$, fica só aqui)</label>
+      <input id="orcamento" class="campo" type="number" inputmode="decimal" min="0" step="1"
+             placeholder="sem limite">
+    </details>
+  </main>
+
+  <script src="orfeu.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
