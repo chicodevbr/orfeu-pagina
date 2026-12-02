@@ -8,7 +8,8 @@
 (function (raiz) {
   "use strict";
 
-  var GOSTO = ["eu amo", "vizinho do meu gosto", "reconhecido", "faixas fortes", "cinema que eu amo"];
+  var GOSTO = ["eu amo", "vizinho do meu gosto", "reconhecido", "faixas fortes"];
+  var LISTA = "lista"; // nivel das razões das listas de gosto (cinema, brega…)
   var SEM_ARTISTA = ["various", "varios", "diversos", "unknown artist"];
 
   // Forma de comparação: sem acento, minúscula, & = and, sem pontuação; artista sem "the" na frente.
@@ -40,7 +41,7 @@
   function Base(dados) {
     this.artistas = dados.artistas || {};
     this.albuns = dados.albuns || {};
-    this.cinema = dados.cinema || [];
+    this.listas = dados.listas || [];
     this.colecao = new Set(dados.colecao || []);
   }
   Base.prototype.artista = function (nome, k) {
@@ -52,15 +53,25 @@
   Base.prototype.tenho = function (ka, kt) {
     return this.colecao.has(ka + "|" + kt);
   };
-  Base.prototype.cinemaDoDisco = function (artista, titulo) {
+  // [razão, item] das listas de gosto: artista pelo artista; compositor pelo artista ou pelo
+  // título; diretor e filme pelo título.
+  Base.prototype.itensDoDisco = function (artista, titulo) {
     var noTitulo = " " + chave(titulo) + " ";
     var noArtista = " " + chave(artista) + " ";
-    return this.cinema.filter(function (item) {
-      var onde = item.tipo === "compositor" ? noTitulo + noArtista : noTitulo;
-      return item.termos.some(function (t) {
-        return onde.indexOf(" " + t + " ") >= 0;
+    var achados = [];
+    this.listas.forEach(function (lista) {
+      lista.itens.forEach(function (item) {
+        var porTitulo = item.tipo !== "artista" && item.tipo !== "compositor";
+        var onde = item.tipo === "artista" ? noArtista : item.tipo === "compositor" ? noTitulo + noArtista : noTitulo;
+        var bate = item.termos.some(function (t) {
+          // Diretor e filme não valem quando o próprio artista tem o nome (a banda Fellini).
+          if (porTitulo && noArtista.indexOf(" " + t + " ") >= 0) return false;
+          return onde.indexOf(" " + t + " ") >= 0;
+        });
+        if (bate) achados.push([lista.razao, item]);
       });
     });
+    return achados;
   };
 
   // Chaves do disco: as calculadas no Python (catálogo) ou as daqui (disco digitado).
@@ -87,10 +98,10 @@
   }
 
   function regravacao(disco, base) {
-    var itens = base.cinemaDoDisco(disco.artista, disco.titulo);
+    var itens = base.itensDoDisco(disco.artista, disco.titulo);
     var noArtista = " " + chave(disco.artista) + " ";
     for (var i = 0; i < itens.length; i++) {
-      var item = itens[i];
+      var item = itens[i][1];
       if (item.tipo === "filme" && item.compositor && noArtista.indexOf(" " + item.kcompositor + " ") < 0) {
         return (
           "possível regravação: a trilha original de " + item.nome + " é de " + item.compositor +
@@ -106,6 +117,7 @@
     var a = base.artista(disco.artista, chaves(disco).ka) || {};
     if ((a.o || 0) >= regra.ouvintes_reconhecido) return Number(regra.maximo_reconhecido);
     var p = Number(a.p || 0);
+    if (base.itensDoDisco(disco.artista, disco.titulo).length) p = 1.0; // lista de gosto
     return arred(regra.minimo + (regra.maximo_menor - regra.minimo) * p);
   }
 
@@ -156,12 +168,17 @@
       r.push(razao("faixas fortes", "forte", texto, "Discogs, ListenBrainz e Last.fm"));
     }
 
-    var cinema = base.cinemaDoDisco(disco.artista, disco.titulo);
-    if (cinema.length) {
-      r.push(razao("cinema que eu amo", "forte",
-        cinema.map(function (c) { return c.nome + " (" + c.tipo + ")"; }).join(", "),
-        "dados/listas/cinema.yaml"));
-    }
+    var porLista = {};
+    var ordem = [];
+    base.itensDoDisco(disco.artista, disco.titulo).forEach(function (par) {
+      if (!porLista[par[0]]) { porLista[par[0]] = []; ordem.push(par[0]); }
+      porLista[par[0]].push(par[1]);
+    });
+    ordem.forEach(function (nome) {
+      r.push(razao(nome, "forte",
+        porLista[nome].map(function (c) { return c.nome + " (" + c.tipo + ")"; }).join(", "),
+        "dados/listas", LISTA));
+    });
 
     var aposta = limiteAposta(disco, base, config);
     if (disco.preco <= aposta) {
@@ -178,7 +195,7 @@
   }
 
   function deGosto(r) {
-    return GOSTO.indexOf(r.nome) >= 0;
+    return GOSTO.indexOf(r.nome) >= 0 || r.nivel === LISTA;
   }
 
   function fatorRazoes(razoes, config) {
@@ -187,7 +204,7 @@
     razoes.forEach(function (r) {
       if (!deGosto(r) || r.forca !== "forte") return;
       if (r.nome === "eu amo") melhor = Math.max(melhor, f["eu_amo_" + r.nivel] || f.outra_forte);
-      else if (r.nome === "cinema que eu amo") melhor = Math.max(melhor, f.cinema || f.outra_forte);
+      else if (r.nivel === LISTA) melhor = Math.max(melhor, f.lista || f.outra_forte);
       else melhor = Math.max(melhor, f.outra_forte);
     });
     return melhor;
