@@ -69,7 +69,9 @@
       botao.appendChild(texto("span", d.a + " – " + d.t, "titulo"));
       var detalhe = [d.ano, d.selo, d.catno].filter(Boolean).join(" · ");
       if (d.ref) detalhe += " · a partir de " + O.reais(d.ref);
-      if (base.tenho(d.ka, d.kt)) detalhe += " · já tenho";
+      var posse = base.posse(d.ka, d.kt, d.discogs, d.pr);
+      if (posse.tenho) detalhe += " · já tenho";
+      else if (posse.homonimo) detalhe += " · tenho outro com este nome (" + posse.homonimo + ")";
       botao.appendChild(texto("span", detalhe, "tecnico"));
       botao.addEventListener("click", function () { abrir(d); });
       li.appendChild(botao);
@@ -91,8 +93,9 @@
     var ficha = $("ficha");
     ficha.innerHTML = "";
     if (atual.manual) {
-      $("m-artista").value = "";
-      $("m-titulo").value = q.value;
+      var partes = base.separarArtista(q.value);
+      $("m-artista").value = partes.artista;
+      $("m-titulo").value = partes.titulo;
       $("ref").value = "";
     } else {
       // Cartão com lombada (selo e catálogo na vertical), como a lombada de um CD.
@@ -170,6 +173,11 @@
     var etiqueta = numero("preco");
     if (etiqueta === null) {
       saida.appendChild(texto("p", "Digite o preço da etiqueta.", "vazio"));
+      // Já mostra por que o disco interessa (ou não), antes do preço.
+      var previa = atual.manual
+        ? { artista: $("m-artista").value, titulo: $("m-titulo").value, preco: 0 }
+        : Object.assign({ artista: atual.a, titulo: atual.t, preco: 0 }, atual);
+      if (previa.artista || previa.titulo) desenharRazoes(saida, O.avaliar(previa, base, dados.config).razoes);
       return;
     }
     var config = Object.assign({}, dados.config);
@@ -206,9 +214,18 @@
     numeros.push("aposta até " + O.reais(v.aposta));
     saida.appendChild(texto("p", numeros.join(" · "), "numeros tecnico"));
 
-    if (v.razoes.length) {
+    desenharRazoes(saida, v.razoes);
+    if (v.avisos.length) {
+      var av = texto("ul", null, "avisos");
+      v.avisos.forEach(function (a) { av.appendChild(texto("li", a)); });
+      saida.appendChild(av);
+    }
+  }
+
+  function desenharRazoes(saida, razoes) {
+    if (razoes.length) {
       var ul = texto("ul", null, "razoes");
-      v.razoes.forEach(function (r, i) {
+      razoes.forEach(function (r, i) {
         var li = texto("li");
         var fraca = r.forca !== "forte";
         li.appendChild(texto("span", "R" + (i + 1), "codigo" + (fraca ? " fraca" : "")));
@@ -220,11 +237,6 @@
         ul.appendChild(li);
       });
       saida.appendChild(ul);
-    }
-    if (v.avisos.length) {
-      var av = texto("ul", null, "avisos");
-      v.avisos.forEach(function (a) { av.appendChild(texto("li", a)); });
-      saida.appendChild(av);
     }
   }
 

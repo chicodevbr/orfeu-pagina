@@ -43,6 +43,7 @@
     this.albuns = dados.albuns || {};
     this.listas = dados.listas || [];
     this.colecao = new Set(dados.colecao || []);
+    this.colecaoEdicoes = dados.colecao_edicoes || {};
   }
   Base.prototype.artista = function (nome, k) {
     return this.artistas[k !== undefined ? k : chave(nome, true)] || null;
@@ -53,6 +54,46 @@
   Base.prototype.tenho = function (ka, kt) {
     return this.colecao.has(ka + "|" + kt);
   };
+  // Tenho este disco? {tenho: true, anos} | {homonimo: "1983"} | {}. Com a edição do Discogs
+  // (o disco do catálogo), separa homônimos: os vários "Kleiton & Kledir" do mesmo artista.
+  // Sem a edição (disco digitado), o nome basta, e os anos das minhas cópias vão junto.
+  Base.prototype.posse = function (ka, kt, discogs, prensagens) {
+    if (!this.tenho(ka, kt)) return {};
+    var eds = this.colecaoEdicoes[ka + "|" + kt] || [];
+    var anos = eds.map(function (e) { return e.ano; }).filter(Boolean).join(", ");
+    if (!discogs) return { tenho: true, anos: anos };
+    var minhas = [discogs].concat(prensagens || []);
+    var mesma = eds.some(function (e) { return !e.id || minhas.indexOf(e.id) >= 0; });
+    if (mesma || !eds.length) return { tenho: true, anos: anos };
+    return { homonimo: anos || "outra edição" };
+  };
+  // "caetano cinema transcendental" → Caetano Veloso + "cinema transcendental": o maior começo
+  // do texto que é (ou começa) o nome de um artista do mapa; entre vários, o que eu mais ouço.
+  Base.prototype.separarArtista = function (digitado) {
+    var palavras = String(digitado || "").trim().split(/\s+/).filter(Boolean);
+    var artistas = this.artistas;
+    var chaves = Object.keys(artistas);
+    for (var n = palavras.length; n >= 1; n--) {
+      var k = chave(palavras.slice(0, n).join(" "), true);
+      if (!k) continue;
+      var melhor = null;
+      chaves.forEach(function (c) {
+        if (c !== k && c.indexOf(k + " ") !== 0) return;
+        var a = artistas[c];
+        // Primeiro quem eu ouço, depois o nome exato, depois o mais ouvido.
+        var nota = [a.m > 0 ? 1 : 0, c === k ? 1 : 0, a.m];
+        if (!melhor || nota[0] > melhor.nota[0] || (nota[0] === melhor.nota[0] &&
+            (nota[1] > melhor.nota[1] || (nota[1] === melhor.nota[1] && nota[2] > melhor.nota[2])))) {
+          melhor = { a: a, nota: nota };
+        }
+      });
+      if (melhor && (melhor.nota[0] || melhor.nota[1])) {
+        return { artista: melhor.a.n, titulo: palavras.slice(n).join(" ") };
+      }
+    }
+    return { artista: "", titulo: String(digitado || "").trim() };
+  };
+
   // [razão, item] das listas de gosto: artista pelo artista; compositor pelo artista ou pelo
   // título; diretor e filme pelo título.
   Base.prototype.itensDoDisco = function (artista, titulo) {
@@ -227,7 +268,7 @@
 
   /*
    * disco: {artista, titulo, preco, estado, ref, ref_data, tem, quer, ff, rff, dest, nao_oficial,
-   *         promo, ano_edicao, ano_obra, ja_tenho, ka, kt}
+   *         promo, ano_edicao, ano_obra, ja_tenho, homonimo, discogs, pr, ka, kt}
    */
   function avaliar(disco, base, config) {
     var razoes = calcular(disco, base, config);
@@ -260,7 +301,13 @@
       return { nome: nome, motivo: motivo, razoes: razoes, avisos: avisos, teto: teto, aposta: aposta, em_casa: emCasa };
     }
     var k = chaves(disco);
-    if (disco.ja_tenho || base.tenho(k.ka, k.kt)) return v("Já tenho", "já está na coleção");
+    var posse = disco.ja_tenho ? { tenho: true } : base.posse(k.ka, k.kt, disco.discogs, disco.pr);
+    if (posse.tenho) {
+      return v("Já tenho", "já está na coleção" +
+        (posse.anos && !disco.discogs ? " (a minha é de " + posse.anos + "; se esta for outra edição, confira)" : ""));
+    }
+    var homonimo = disco.homonimo || posse.homonimo;
+    if (homonimo) return v("Confira", "tenho outro disco com este nome (" + homonimo + "): confira se é o mesmo");
     if (config.teto.estado_ruim.indexOf(disco.estado) >= 0) return v("Passa", "estado " + disco.estado);
     if (!gosto.length) return v("Passa", "nenhuma razão de gosto");
     if (disco.nao_oficial) return v("Confira", "lançamento não oficial no Discogs");
