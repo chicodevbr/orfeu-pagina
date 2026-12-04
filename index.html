@@ -27,11 +27,21 @@
   </header>
 
   <main>
+    <section id="surpresas" hidden>
+      <p class="secao"><span class="secao-n">00</span>Procure hoje</p>
+      <p id="surpresas-sobre" class="tecnico"></p>
+      <div id="sorteadas" aria-live="polite"></div>
+      <button id="sortear" class="botao botao-principal" type="button">Sortear outras três</button>
+      <button id="ver-surpresas" class="botao" type="button" aria-expanded="false"
+              aria-controls="todas-surpresas">Ver todas</button>
+      <ul id="todas-surpresas" class="lista-discos" hidden></ul>
+    </section>
+
     <section id="busca">
       <label for="q" class="secao"><span class="secao-n">01</span>Disco na mão</label>
       <input id="q" class="campo" type="search" autocomplete="off" autocapitalize="off"
              spellcheck="false" placeholder="artista, título ou nº do selo">
-      <ul id="resultados" aria-live="polite"></ul>
+      <ul id="resultados" class="lista-discos" aria-live="polite"></ul>
     </section>
 
     <section id="avaliacao" hidden>

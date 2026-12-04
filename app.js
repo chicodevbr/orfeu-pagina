@@ -42,6 +42,7 @@
         });
         $("estado-dados").textContent =
           d.discos.length.toLocaleString("pt-BR") + " DISCOS · " + d.gerado_em.split("-").reverse().join(".");
+        prepararSurpresas();
         if (q.value) buscar();
       })
       .catch(function () {
@@ -51,6 +52,7 @@
 
   function buscar() {
     resultados.innerHTML = "";
+    mostrarSurpresas();
     var termo = O.chave(q.value);
     if (!termo || !dados) return;
     var palavras = termo.split(" ");
@@ -62,20 +64,7 @@
       return ma - mb || (b.disco.tem || 0) - (a.disco.tem || 0);
     });
     achados.slice(0, 30).forEach(function (item) {
-      var d = item.disco;
-      var li = texto("li");
-      var botao = texto("button");
-      botao.type = "button";
-      botao.appendChild(texto("span", d.a + " – " + d.t, "titulo"));
-      var detalhe = [d.ano, d.selo, d.catno].filter(Boolean).join(" · ");
-      if (d.ref) detalhe += " · a partir de " + O.reais(d.ref);
-      var posse = base.posse(d.ka, d.kt, d.discogs, d.pr);
-      if (posse.tenho) detalhe += " · já tenho";
-      else if (posse.homonimo) detalhe += " · tenho outro com este nome (" + posse.homonimo + ")";
-      botao.appendChild(texto("span", detalhe, "tecnico"));
-      botao.addEventListener("click", function () { abrir(d); });
-      li.appendChild(botao);
-      resultados.appendChild(li);
+      resultados.appendChild(itemDisco(item.disco));
     });
     var li = texto("li");
     var outro = texto("button", "Não achei → avaliar outro disco", "outro");
@@ -85,9 +74,102 @@
     resultados.appendChild(li);
   }
 
+  // Uma linha da lista de discos (busca, todas as surpresas): abre a ficha.
+  function itemDisco(d) {
+    var li = texto("li");
+    var botao = texto("button");
+    botao.type = "button";
+    botao.appendChild(texto("span", d.a + " – " + d.t, "titulo"));
+    var detalhe = [d.ano, d.selo, d.catno].filter(Boolean).join(" · ");
+    if (d.ref) detalhe += " · a partir de " + O.reais(d.ref);
+    if (d.sp) detalhe += " · surpresa";
+    var posse = base.posse(d.ka, d.kt, d.discogs, d.pr);
+    if (posse.tenho) detalhe += " · já tenho";
+    else if (posse.homonimo) detalhe += " · tenho outro com este nome (" + posse.homonimo + ")";
+    botao.appendChild(texto("span", detalhe, "tecnico"));
+    botao.addEventListener("click", function () { abrir(d); });
+    li.appendChild(botao);
+    return li;
+  }
+
+  // "Procure hoje": três surpresas sorteadas (discos bons, baratos e pouco procurados da minha
+  // órbita que eu ainda não ouvi), outras três a cada toque; e a lista de todas, pelo preço.
+  var surpresas = [];
+  var sorteadas = [];
+
+  function nota(d) {
+    return "Nota " + String(d.nota.toFixed(1)).replace(".", ",") + " · " + d.vt + " votos no Discogs";
+  }
+
+  function cartaoSurpresa(d) {
+    var botao = texto("button", null, "cartao cartao-botao");
+    botao.type = "button";
+    var lombada = texto("span", [d.selo, d.catno].filter(Boolean).join(" · ") || "ORFEU", "lombada");
+    lombada.setAttribute("aria-hidden", "true");
+    var corpo = texto("span", null, "cartao-corpo");
+    corpo.appendChild(texto("span", d.t, "surpresa-titulo"));
+    corpo.appendChild(texto("span", d.a + (d.ano ? " · " + d.ano : ""), "artista"));
+    var preco = texto("span", null, "surpresa-preco");
+    preco.appendChild(texto("strong", O.reais(d.ref)));
+    var quantos = texto("span", null, "tecnico");
+    quantos.appendChild(texto("span", "a partir de"));
+    quantos.appendChild(texto("span", d.nv + " à venda"));
+    preco.appendChild(quantos);
+    corpo.appendChild(preco);
+    corpo.appendChild(texto("span", nota(d), "tecnico"));
+    corpo.appendChild(texto("span", d.sp, "surpresa-razao"));
+    botao.appendChild(lombada);
+    botao.appendChild(corpo);
+    botao.addEventListener("click", function () { abrir(d); });
+    return botao;
+  }
+
+  function sortear() {
+    // Sem repetir as que estão na tela, enquanto houver outras.
+    var fora = surpresas.filter(function (d) { return sorteadas.indexOf(d) < 0; });
+    var urna = fora.length >= 3 ? fora : surpresas.slice();
+    sorteadas = [];
+    while (sorteadas.length < 3 && urna.length) {
+      sorteadas.push(urna.splice(Math.floor(Math.random() * urna.length), 1)[0]);
+    }
+    var lugar = $("sorteadas");
+    lugar.innerHTML = "";
+    sorteadas.forEach(function (d) { lugar.appendChild(cartaoSurpresa(d)); });
+  }
+
+  function prepararSurpresas() {
+    surpresas = dados.discos.filter(function (d) {
+      return d.sp && d.ref && !base.posse(d.ka, d.kt, d.discogs, d.pr).tenho;
+    });
+    mostrarSurpresas();
+    if (!surpresas.length) return;
+    $("surpresas-sobre").textContent = "3 sorteadas entre " + surpresas.length +
+      " surpresas: bons, baratos e pouco procurados";
+    $("ver-surpresas").textContent = "Ver as " + surpresas.length + " →";
+    var todas = $("todas-surpresas");
+    todas.innerHTML = "";
+    surpresas.slice().sort(function (a, b) { return a.ref - b.ref || b.nota - a.nota; })
+      .forEach(function (d) { todas.appendChild(itemDisco(d)); });
+    sortear();
+  }
+
+  // Some enquanto se busca ou avalia um disco: a busca sobe para o topo.
+  function mostrarSurpresas() {
+    $("surpresas").hidden = !surpresas.length || !!q.value.trim() || !$("avaliacao").hidden;
+  }
+
+  $("sortear").addEventListener("click", sortear);
+  $("ver-surpresas").addEventListener("click", function () {
+    var todas = $("todas-surpresas");
+    todas.hidden = !todas.hidden;
+    this.setAttribute("aria-expanded", String(!todas.hidden));
+    this.textContent = todas.hidden ? "Ver as " + surpresas.length + " →" : "Esconder a lista";
+  });
+
   function abrir(disco) {
     atual = disco || { manual: true };
     $("busca").hidden = true;
+    $("surpresas").hidden = true;
     $("avaliacao").hidden = false;
     $("manual").hidden = !atual.manual;
     var ficha = $("ficha");
@@ -108,6 +190,7 @@
       var edicao = [disco.ano, disco.selo, disco.catno].filter(Boolean).join(" · ");
       if (edicao) corpo.appendChild(texto("p", edicao, "tecnico"));
       if (disco.ref) corpo.appendChild(texto("p", referencia(disco), "referencia"));
+      if (disco.sp) corpo.appendChild(texto("p", "Surpresa: " + disco.sp + " " + nota(disco) + ".", "referencia"));
       if (disco.dest && disco.dest.length) {
         corpo.appendChild(texto("p", "Faixas fortes: " + disco.dest.join("; "), "faixas"));
       }
@@ -334,6 +417,7 @@
     atual = null;
     $("avaliacao").hidden = true;
     $("busca").hidden = false;
+    mostrarSurpresas();
     q.focus();
     q.select();
   });
