@@ -121,10 +121,16 @@
       <label class="rotulo" for="orcamento">Saldo do mês para discos (R$, fica só aqui)</label>
       <input id="orcamento" class="campo" type="number" inputmode="decimal" min="0" step="1"
              placeholder="sem limite">
+      <label class="rotulo" for="token-discogs">Token do Discogs (consulta ao vivo; fica só aqui)</label>
+      <input id="token-discogs" class="campo" type="password" autocomplete="off"
+             autocapitalize="off" spellcheck="false" placeholder="sem consulta ao vivo">
+      <p class="tecnico">Gere em discogs.com › Settings › Developers. Sem token, a busca usa só a
+        base offline.</p>
     </details>
   </main>
 
   <script src="orfeu.js"></script>
+  <script src="aovivo.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

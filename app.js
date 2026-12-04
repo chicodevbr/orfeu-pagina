@@ -66,12 +66,68 @@
     achados.slice(0, 30).forEach(function (item) {
       resultados.appendChild(itemDisco(item.disco));
     });
+    if (token()) {
+      var vivo = texto("li");
+      var botaoVivo = texto("button", "Buscar no Discogs ao vivo →", "outro");
+      botaoVivo.type = "button";
+      botaoVivo.addEventListener("click", function () { buscarAoVivo(q.value.trim()); });
+      vivo.appendChild(botaoVivo);
+      resultados.appendChild(vivo);
+    }
+    resultados.appendChild(itemNaoAchei());
+  }
+
+  function itemNaoAchei() {
     var li = texto("li");
     var outro = texto("button", "Não achei → avaliar outro disco", "outro");
     outro.type = "button";
     outro.addEventListener("click", function () { abrir(null); });
     li.appendChild(outro);
-    resultados.appendChild(li);
+    return li;
+  }
+
+  // Consulta ao vivo (fase 2): com sinal e token, qualquer disco do Discogs vira ficha e veredito.
+  function token() {
+    return (guardado("discogs_token") || "").trim();
+  }
+
+  function aviso(mensagem) {
+    resultados.innerHTML = "";
+    resultados.appendChild(texto("li", mensagem, "vazio"));
+  }
+
+  function buscarAoVivo(termo) {
+    if (!termo) return;
+    var cliente = new window.OrfeuAoVivo.Cliente(token());
+    aviso("Consultando o Discogs…");
+    cliente.procurar(termo).then(function (lista) {
+      resultados.innerHTML = "";
+      if (!lista.length) resultados.appendChild(texto("li", "O Discogs não achou nada em vinil.", "vazio"));
+      lista.forEach(function (r) {
+        var li = texto("li");
+        var botao = texto("button");
+        botao.type = "button";
+        botao.appendChild(texto("span", (r.a ? r.a + " – " : "") + r.t, "titulo"));
+        var detalhe = [r.pais, r.ano, r.selo, r.catno].filter(Boolean).join(" · ");
+        if (base.posse(O.chave(r.a, true), O.chave(r.t), r.discogs, []).tenho) detalhe += " · já tenho";
+        botao.appendChild(texto("span", detalhe, "tecnico"));
+        botao.addEventListener("click", function () {
+          aviso("Abrindo a ficha no Discogs…");
+          var conhecido = function (k) { return !!base.artista(null, k); };
+          cliente.disco(r.discogs, new Date().toISOString().slice(0, 10), O.chave, conhecido)
+            .then(abrir)
+            .catch(function (e) { falhaAoVivo(e); });
+        });
+        li.appendChild(botao);
+        resultados.appendChild(li);
+      });
+      resultados.appendChild(itemNaoAchei());
+    }).catch(falhaAoVivo);
+  }
+
+  function falhaAoVivo(e) {
+    aviso("Consulta ao vivo: " + e.message + ".");
+    resultados.appendChild(itemNaoAchei());
   }
 
   // Uma linha da lista de discos (busca, todas as surpresas): abre a ficha.
@@ -193,6 +249,13 @@
       if (disco.sp) corpo.appendChild(texto("p", "Surpresa: " + disco.sp + " " + nota(disco) + ".", "referencia"));
       if (disco.dest && disco.dest.length) {
         corpo.appendChild(texto("p", "Faixas fortes: " + disco.dest.join("; "), "faixas"));
+      }
+      if (disco.fx && disco.fx.length) {
+        corpo.appendChild(texto("p", "Faixas: " + disco.fx.slice(0, 14).join("; ") +
+          (disco.fx.length > 14 ? "…" : ""), "faixas"));
+      }
+      if (disco.origem === "ao vivo") {
+        corpo.appendChild(texto("p", "Ao vivo do Discogs" + (disco.pais ? " · " + disco.pais : ""), "tecnico"));
       }
       cartao.appendChild(lombada);
       cartao.appendChild(corpo);
@@ -420,6 +483,12 @@
     mostrarSurpresas();
     q.focus();
     q.select();
+  });
+  var campoToken = $("token-discogs");
+  campoToken.value = token();
+  campoToken.addEventListener("change", function () {
+    guardado("discogs_token", campoToken.value.trim());
+    if (q.value) buscar();
   });
   var orcamento = $("orcamento");
   orcamento.value = guardado("orcamento") || "";
