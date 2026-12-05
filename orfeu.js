@@ -42,6 +42,7 @@
     this.artistas = dados.artistas || {};
     this.albuns = dados.albuns || {};
     this.listas = dados.listas || [];
+    this.curadas = dados.curadas || [];
     this.colecao = new Set(dados.colecao || []);
     this.colecaoEdicoes = dados.colecao_edicoes || {};
   }
@@ -110,6 +111,27 @@
           return onde.indexOf(" " + t + " ") >= 0;
         });
         if (bate) achados.push([lista.razao, item]);
+      });
+    });
+    return achados;
+  };
+
+  // [lista, item] das listas curadas (os 100 maiores da Rolling Stone…): título igual (ou um
+  // apelido), um dos artistas no crédito por palavras inteiras (ou "Various"); com `obrig`, o
+  // título principal só com o ano do disco (o "Tim Maia" de 1970 ou o de 1971). Igual a
+  // `curadas_do_disco` no Python.
+  Base.prototype.curadasDoDisco = function (artista, titulo, anos) {
+    var kt = chave(titulo);
+    var ka = chave(artista);
+    var noArtista = " " + ka + " ";
+    var achados = [];
+    this.curadas.forEach(function (lista) {
+      lista.discos.forEach(function (item) {
+        var i = item.kt.indexOf(kt);
+        if (i < 0) return;
+        if (SEM_ARTISTA.indexOf(ka) < 0 && !item.ka.some(function (a) { return noArtista.indexOf(" " + a + " ") >= 0; })) return;
+        if (i === 0 && item.obrig && anos.indexOf(item.ano) < 0) return; // só o título principal pede o ano
+        achados.push([lista, item]);
       });
     });
     return achados;
@@ -198,9 +220,15 @@
     var partes = [];
     if (ouvintes >= regra.ouvintes_fraca) partes.push(milhar(ouvintes) + " ouvintes no ListenBrainz");
     if (tem >= regra.tem_fraca) partes.push(milhar(tem) + " pessoas têm no Discogs");
+    var curadas = base.curadasDoDisco(disco.artista, disco.titulo,
+      [disco.ano, disco.ano_edicao, disco.ano_obra].filter(Boolean));
+    curadas.forEach(function (par) {
+      partes.push("nº " + par[1].pos + " entre " + par[0].nome + " (" + par[0].curta + ")");
+    });
     if (partes.length) {
-      var forte = ouvintes >= regra.ouvintes_forte || tem >= regra.tem_forte;
-      r.push(razao("reconhecido", forte ? "forte" : "fraca", partes.join("; "), "ListenBrainz e Discogs"));
+      var forte = curadas.length > 0 || ouvintes >= regra.ouvintes_forte || tem >= regra.tem_forte;
+      r.push(razao("reconhecido", forte ? "forte" : "fraca", partes.join("; "),
+        "ListenBrainz e Discogs" + (curadas.length ? ", listas curadas (dados/curadas)" : "")));
     }
 
     if (disco.rff) {
