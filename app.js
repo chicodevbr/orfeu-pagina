@@ -266,6 +266,7 @@
     $("promo").checked = false;
     $("estado").value = "VG+";
     desenharConferir();
+    desenharAntes();
     (atual.manual ? $("m-artista") : $("preco")).focus();
     avaliar();
   }
@@ -303,6 +304,66 @@
       a.rel = "noopener noreferrer";
       p.appendChild(a);
     });
+  }
+
+  // Ficha "antes de comprar" (orfeu-ficha): pontos curtos, resumo e as fontes que o modelo leu.
+  // Cada ponto leva o número das fontes que cita; os links ficam na lista de fontes, embaixo.
+  function desenharAntes() {
+    var lugar = $("antes");
+    lugar.innerHTML = "";
+    var f = null;
+    if (atual && !atual.manual && dados.fichas) {
+      var ka = atual.ka !== undefined ? atual.ka : O.chave(atual.a, true);
+      var kt = atual.kt !== undefined ? atual.kt : O.chave(atual.t);
+      f = dados.fichas[ka + "|" + kt] || null;
+    }
+    lugar.hidden = !f;
+    if (!f) return;
+    var notas = function (el, fontes) {
+      fontes.forEach(function (n) {
+        var s = texto("span", String(n), "nota");
+        s.title = f.f[n - 1].n;
+        el.appendChild(s);
+      });
+    };
+    var titulo = texto("p", null, "secao");
+    titulo.appendChild(texto("span", "Ficha", "secao-n"));
+    titulo.appendChild(document.createTextNode("Antes de comprar"));
+    lugar.appendChild(titulo);
+    if (f.s.length) {
+      var ol = texto("ol", null, "pontos");
+      f.s.forEach(function (p, i) {
+        var li = texto("li");
+        li.appendChild(texto("span", "A" + (i + 1), "codigo"));
+        var corpo = texto("span", p.t);
+        notas(corpo, p.f);
+        li.appendChild(corpo);
+        ol.appendChild(li);
+      });
+      lugar.appendChild(ol);
+    }
+    if (f.r.length) {
+      var sobre = texto("p", null, "sobre");
+      sobre.appendChild(texto("b", "Sobre o disco."));
+      f.r.forEach(function (p) {
+        sobre.appendChild(document.createTextNode(" " + p.t));
+        notas(sobre, p.f);
+      });
+      lugar.appendChild(sobre);
+    }
+    var fontes = texto("ol", null, "fontes");
+    f.f.forEach(function (fonte, i) {
+      var li = texto("li");
+      li.appendChild(texto("b", String(i + 1)));
+      var a = texto("a", fonte.n + " ↗");
+      a.href = fonte.u;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      li.appendChild(a);
+      fontes.appendChild(li);
+    });
+    lugar.appendChild(fontes);
+    lugar.appendChild(texto("p", "Escrito pelo " + f.m + " só com essas fontes · " + f.d, "tecnico assinatura"));
   }
 
   function numero(id) {

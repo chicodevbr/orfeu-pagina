@@ -332,6 +332,22 @@ select.campo {
 .conferir a { color: var(--texto); text-decoration: underline; text-underline-offset: 3px; }
 .conferir a:focus-visible, .conferir a:hover { background: var(--acento); color: var(--tinta); }
 
+/* Ficha "antes de comprar": pontos A1, A2… em bloco de tinta (o rosa fica com as razões), número
+   da fonte em caixinha de filete, lista de fontes em mono com os links. */
+.antes .secao { margin-top: var(--e-5); }
+.antes .pontos { list-style: none; padding: 0; margin: 0; }
+.antes .pontos li { display: flex; gap: var(--e-3); padding: var(--e-2) 0; border-bottom: 1px solid var(--linha-fraca); font-size: var(--t-detalhe); line-height: 1.35; }
+.antes .codigo { flex: 0 0 26px; align-self: flex-start; margin-top: 2px; padding: 1px 0; text-align: center; background: var(--numero-fundo); color: var(--numero-texto); font-family: var(--mono); font-size: var(--t-codigo); font-weight: 600; }
+.antes .nota { display: inline-block; margin-left: 3px; padding: 0 3px; border: 1px solid var(--linha); font-family: var(--mono); font-size: 9px; line-height: 13px; vertical-align: 2px; }
+.antes .sobre { margin: var(--e-3) 0 0; font-size: var(--t-detalhe); line-height: 1.4; color: var(--texto-2); }
+.antes .sobre b { color: var(--texto); }
+.antes .fontes { list-style: none; padding: 0; margin: var(--e-3) 0 0; }
+.antes .fontes li { display: flex; gap: var(--e-2); margin-top: var(--e-1); font-family: var(--mono); font-size: 10px; letter-spacing: 0.03em; text-transform: uppercase; color: var(--texto-2); }
+.antes .fontes b { color: var(--texto); }
+.antes .fontes a { color: var(--texto); text-decoration: underline; text-underline-offset: 3px; }
+.antes .fontes a:focus-visible, .antes .fontes a:hover { background: var(--acento); color: var(--tinta); }
+.antes .assinatura { margin: var(--e-2) 0 0; font-size: 10px; }
+
 /* Preço: grade de filetes; a etiqueta em letra larga. */
 .painel-preco { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: var(--filete); }
 .preco-caixa {
