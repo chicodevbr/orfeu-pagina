@@ -43,6 +43,7 @@
         $("estado-dados").textContent =
           d.discos.length.toLocaleString("pt-BR") + " DISCOS · " + d.gerado_em.split("-").reverse().join(".");
         prepararSurpresas();
+        prepararSessao();
         if (q.value) buscar();
       })
       .catch(function () {
@@ -268,6 +269,7 @@
     $("estado").value = "VG+";
     desenharConferir();
     desenharAntes();
+    prepararOuvi();
     (atual.manual ? $("m-artista") : $("preco")).focus();
     avaliar();
   }
@@ -515,6 +517,280 @@
       ul.appendChild(li);
     });
   }
+
+
+  // ---- Ouvi: manda ao Last.fm e ao ListenBrainz o que tocou na vitrola (issue "Ouvi"). ----
+  // A: no disco que eu tenho, o bloco "Ouvi". B: a sessão de escuta, vários discos em fila,
+  // cada um começando quando o anterior acaba. A conta usa as faixas por lado do Discogs
+  // (dados.colecao_discos); o horário fino sai no servidor, com a duração de cada faixa.
+  var SEM_LADOS_MIN = 40; // disco sem contagem: estimativa até o servidor contar
+  var meuDisco = null;
+
+  function doisDig(n) { return (n < 10 ? "0" : "") + n; }
+  function isoDia(d) { return d.getFullYear() + "-" + doisDig(d.getMonth() + 1) + "-" + doisDig(d.getDate()); }
+  function diaDe(quando) {
+    var d = new Date();
+    if (quando === "ontem") d.setDate(d.getDate() - 1);
+    return isoDia(d);
+  }
+  function minutosDe(hhmm) {
+    var p = /^(\d{1,2}):(\d{2})$/.exec(hhmm || "");
+    return p ? parseInt(p[1], 10) * 60 + parseInt(p[2], 10) : null;
+  }
+  function hhmm(min) {
+    min = ((min % 1440) + 1440) % 1440;
+    return doisDig(Math.floor(min / 60)) + ":" + doisDig(min % 60);
+  }
+  function radio(nome) {
+    var marcado = document.querySelector('input[name="' + nome + '"]:checked');
+    return marcado ? marcado.value : "";
+  }
+  function marcar(nome, valor) {
+    var alvo = document.querySelector('input[name="' + nome + '"][value="' + valor + '"]');
+    if (alvo) alvo.checked = true;
+  }
+
+  // Quantas faixas e quantos minutos (estimados) tem o que tocou.
+  function tamanho(disco, lado) {
+    var l = disco.l;
+    if (!l) return { faixas: null, min: lado ? Math.round(SEM_LADOS_MIN / 2) : SEM_LADOS_MIN };
+    var total = Object.keys(l).reduce(function (s, k) { return k === "min" ? s : s + l[k]; }, 0);
+    if (!lado) return { faixas: total, min: l.min };
+    var n = l[lado] || 0;
+    return { faixas: n, min: total ? Math.round(l.min * n / total) : 0 };
+  }
+  function nomeLado(lado) { return lado ? "lado " + lado : "inteiro"; }
+  function linhaIssue(disco, lado) {
+    return disco.d + " · " + nomeLado(lado) + " · " + disco.a + " – " + disco.t;
+  }
+  function urlOuvi(dia, hora, itens) {
+    var titulo = itens.length === 1
+      ? "Ouvi: " + itens[0].disco.a + " – " + itens[0].disco.t
+      : "Ouvi: " + itens.length + " discos em " + dia.split("-").reverse().slice(0, 2).join("/");
+    var campos = {
+      template: "ouvi.yml",
+      title: titulo,
+      dia: dia,
+      hora: hora,
+      discos: itens.map(function (i) { return linhaIssue(i.disco, i.lado); }).join("\n"),
+    };
+    return REPOSITORIO + "/issues/new?" + Object.keys(campos)
+      .map(function (k) { return k + "=" + encodeURIComponent(campos[k]); })
+      .join("&");
+  }
+  function minhaCopia(disco) {
+    if (!dados || !dados.colecao_discos || !disco || disco.manual) return null;
+    var k = O.chave(disco.a, true) + "|" + O.chave(disco.t);
+    var minhas = dados.colecao_discos.filter(function (c) { return c.k === k; });
+    var mesma = minhas.filter(function (c) {
+      return c.d === disco.discogs || (disco.pr || []).indexOf(c.d) >= 0;
+    });
+    return mesma[0] || minhas[0] || null;
+  }
+  function resumoTexto(lugar, linhas, nota) {
+    lugar.innerHTML = "";
+    linhas.forEach(function (l, i) {
+      var p = texto("p");
+      if (i === 0) p.appendChild(texto("b", l));
+      else p.textContent = l;
+      lugar.appendChild(p);
+    });
+    if (nota) lugar.appendChild(texto("p", nota, "tecnico"));
+  }
+
+  // A: bloco "Ouvi" na tela do disco.
+  function prepararOuvi() {
+    meuDisco = minhaCopia(atual);
+    $("ouvi").hidden = !meuDisco;
+    if (!meuDisco) return;
+    marcar("ouvi-lado", "");
+    marcar("ouvi-quando", "agora");
+    $("ouvi-fila").textContent = "+ Pôr na sessão de escuta";
+    desenharOuvi();
+  }
+  function planoOuvi() {
+    var lado = radio("ouvi-lado");
+    var quando = radio("ouvi-quando");
+    var t = tamanho(meuDisco, lado);
+    var agora = new Date();
+    var inicio, dia;
+    if (quando === "agora") {
+      // Acabou agora: começou há a duração do que tocou.
+      var comeco = new Date(agora.getTime() - t.min * 60000);
+      inicio = comeco.getHours() * 60 + comeco.getMinutes();
+      dia = isoDia(comeco);
+    } else {
+      inicio = minutosDe($("ouvi-hora").value);
+      dia = diaDe(quando);
+    }
+    return { lado: lado, quando: quando, t: t, inicio: inicio, dia: dia };
+  }
+  function desenharOuvi() {
+    if (!meuDisco) return;
+    var p = planoOuvi();
+    var campo = $("ouvi-hora");
+    campo.disabled = p.quando === "agora";
+    if (p.quando === "agora") campo.value = p.inicio === null ? "" : hhmm(p.inicio);
+    var botao = $("ouvi-enviar");
+    if (p.inicio === null) {
+      resumoTexto($("ouvi-resumo"), ["Digite a hora em que começou."]);
+      botao.disabled = true;
+      return;
+    }
+    botao.disabled = false;
+    var faixas = p.t.faixas === null ? "As faixas" : p.t.faixas + " faixas";
+    var dia = p.quando === "ontem" ? "Ontem" : "Hoje";
+    resumoTexto($("ouvi-resumo"), [
+      faixas + " (" + nomeLado(p.lado) + ").",
+      dia + ", das " + hhmm(p.inicio) + " às " + hhmm(p.inicio + p.t.min) + ", mais ou menos.",
+    ], p.t.faixas === null
+      ? "O Orfeu conta as faixas no Discogs ao enviar."
+      : "O horário exato sai da duração de cada faixa no Discogs (4 min onde falta).");
+    botao.textContent = p.t.faixas === null ? "Ouvi · enviar" : "Ouvi · enviar " + p.t.faixas + " faixas";
+  }
+  $("ouvi").addEventListener("change", desenharOuvi);
+  $("ouvi-hora").addEventListener("input", desenharOuvi);
+  $("ouvi-enviar").addEventListener("click", function () {
+    var p = planoOuvi();
+    if (!meuDisco || p.inicio === null) return;
+    window.open(urlOuvi(p.dia, hhmm(p.inicio), [{ disco: meuDisco, lado: p.lado }]), "_blank", "noopener");
+  });
+  $("ouvi-fila").addEventListener("click", function () {
+    if (!meuDisco) return;
+    var s = sessao();
+    s.itens.push({ d: meuDisco.d, lado: radio("ouvi-lado") });
+    guardarSessao(s);
+    $("sessao").open = true;
+    $("ouvi-fila").textContent = "Na sessão (" + s.itens.length + ")";
+  });
+
+  // B: sessão de escuta, guardada no aparelho até ser enviada.
+  function sessao() {
+    var s = null;
+    try { s = JSON.parse(guardado("sessao") || "null"); } catch (e) { s = null; }
+    return s && s.itens ? s : { dia: diaDe("hoje"), hora: "", itens: [] };
+  }
+  function guardarSessao(s) {
+    guardado("sessao", s.itens.length || s.hora ? JSON.stringify(s) : null);
+    desenharSessao();
+  }
+  function discoPorId(d) {
+    var achados = (dados && dados.colecao_discos || []).filter(function (c) { return c.d === d; });
+    return achados[0] || null;
+  }
+  function desenharSessao() {
+    var s = sessao();
+    var ontem = diaDe("ontem");
+    marcar("sessao-quando", s.dia === ontem ? "ontem" : "hoje");
+    if (document.activeElement !== $("sessao-hora")) $("sessao-hora").value = s.hora || "";
+    $("sessao-n").textContent = s.itens.length ? String(s.itens.length) : "";
+    var fila = $("sessao-fila");
+    fila.innerHTML = "";
+    var t = minutosDe(s.hora);
+    var total = 0, conhecido = true;
+    s.itens.forEach(function (item, i) {
+      var disco = discoPorId(item.d);
+      if (!disco) return;
+      var tam = tamanho(disco, item.lado);
+      if (tam.faixas === null) conhecido = false; else total += tam.faixas;
+      var li = texto("li");
+      var topo = texto("div", null, "fila-topo");
+      topo.appendChild(texto("span", t === null ? "--:--" : hhmm(t), "hora"));
+      topo.appendChild(texto("span", disco.t, "titulo"));
+      var tirar = texto("button", "Tirar", "tirar");
+      tirar.type = "button";
+      tirar.setAttribute("aria-label", "Tirar da sessão: " + disco.t);
+      tirar.addEventListener("click", function () {
+        var nova = sessao();
+        nova.itens.splice(i, 1);
+        guardarSessao(nova);
+      });
+      topo.appendChild(tirar);
+      li.appendChild(topo);
+      var fim = t === null ? "" : ", até " + hhmm(t + tam.min);
+      li.appendChild(texto("p", disco.a + " · " + (tam.faixas === null ? "faixas a contar" : tam.faixas + " faixas") + fim, "tecnico"));
+      var seg = texto("fieldset", null, "segmentos");
+      var leg = texto("legend", "O que tocou: " + disco.t, "visualmente-oculto");
+      seg.appendChild(leg);
+      [["", "Inteiro"], ["A", "Lado A"], ["B", "Lado B"]].forEach(function (op) {
+        var rotulo = texto("label");
+        var entrada = document.createElement("input");
+        entrada.type = "radio";
+        entrada.name = "sessao-lado-" + i;
+        entrada.value = op[0];
+        entrada.checked = item.lado === op[0];
+        entrada.addEventListener("change", function () {
+          var nova = sessao();
+          nova.itens[i].lado = op[0];
+          guardarSessao(nova);
+        });
+        rotulo.appendChild(entrada);
+        rotulo.appendChild(texto("span", op[1]));
+        seg.appendChild(rotulo);
+      });
+      li.appendChild(seg);
+      fila.appendChild(li);
+      if (t !== null) t += tam.min;
+    });
+    var enviar = $("sessao-enviar");
+    var limpar = $("sessao-limpar");
+    limpar.hidden = !s.itens.length;
+    var resumo = $("sessao-resumo");
+    if (!s.itens.length) {
+      resumo.innerHTML = "";
+      enviar.hidden = true;
+      return;
+    }
+    enviar.hidden = false;
+    enviar.disabled = minutosDe(s.hora) === null;
+    var quantas = conhecido ? total + " faixas" : "As faixas";
+    var linhas = [quantas + " em " + s.itens.length + (s.itens.length === 1 ? " disco." : " discos.")];
+    linhas.push(minutosDe(s.hora) === null
+      ? "Digite a hora em que o primeiro começou."
+      : "Das " + s.hora + " às " + hhmm(t) + ", mais ou menos.");
+    resumoTexto(resumo, linhas, "O horário exato sai da duração de cada faixa no Discogs (4 min onde falta).");
+    enviar.textContent = conhecido ? "Enviar " + total + " faixas" : "Enviar";
+  }
+  function prepararSessao() {
+    var select = $("sessao-disco");
+    select.innerHTML = "";
+    (dados.colecao_discos || []).forEach(function (c) {
+      var op = texto("option", c.a + " – " + c.t + (c.ano ? " (" + c.ano + ")" : ""));
+      op.value = String(c.d);
+      select.appendChild(op);
+    });
+    desenharSessao();
+  }
+  document.querySelectorAll('input[name="sessao-quando"]').forEach(function (el) {
+    el.addEventListener("change", function () {
+      var s = sessao();
+      s.dia = diaDe(radio("sessao-quando"));
+      guardarSessao(s);
+    });
+  });
+  $("sessao-hora").addEventListener("input", function () {
+    var s = sessao();
+    s.hora = $("sessao-hora").value;
+    guardarSessao(s);
+  });
+  $("sessao-por").addEventListener("click", function () {
+    var d = parseInt($("sessao-disco").value, 10);
+    if (!d) return;
+    var s = sessao();
+    s.itens.push({ d: d, lado: "" });
+    guardarSessao(s);
+  });
+  $("sessao-enviar").addEventListener("click", function () {
+    var s = sessao();
+    if (minutosDe(s.hora) === null) return;
+    var itens = s.itens.map(function (i) { return { disco: discoPorId(i.d), lado: i.lado }; })
+      .filter(function (i) { return i.disco; });
+    if (!itens.length) return;
+    window.open(urlOuvi(s.dia, s.hora, itens), "_blank", "noopener");
+  });
+  $("sessao-limpar").addEventListener("click", function () {
+    guardarSessao({ dia: diaDe("hoje"), hora: "", itens: [] });
+  });
 
   $("comprei").addEventListener("click", function () {
     if (!ultimo) return;

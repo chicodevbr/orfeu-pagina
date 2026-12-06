@@ -49,6 +49,28 @@
       <p id="conferir" class="conferir tecnico"></p>
       <div id="antes" class="antes" hidden></div>
 
+      <div id="ouvi" class="ouvi" hidden>
+        <p class="secao"><span class="secao-n">Ouvi</span>Mandar a escuta</p>
+        <fieldset class="segmentos">
+          <legend class="rotulo">O que tocou</legend>
+          <label><input type="radio" name="ouvi-lado" value="" checked><span>Inteiro</span></label>
+          <label><input type="radio" name="ouvi-lado" value="A"><span>Lado A</span></label>
+          <label><input type="radio" name="ouvi-lado" value="B"><span>Lado B</span></label>
+        </fieldset>
+        <fieldset class="segmentos">
+          <legend class="rotulo">Quando</legend>
+          <label><input type="radio" name="ouvi-quando" value="agora" checked><span>Agora</span></label>
+          <label><input type="radio" name="ouvi-quando" value="hoje"><span>Hoje</span></label>
+          <label><input type="radio" name="ouvi-quando" value="ontem"><span>Ontem</span></label>
+        </fieldset>
+        <label class="rotulo" for="ouvi-hora">Começou às</label>
+        <input id="ouvi-hora" class="campo campo-hora" type="time">
+        <div id="ouvi-resumo" class="ouvi-resumo" aria-live="polite"></div>
+        <button id="ouvi-enviar" class="botao botao-principal" type="button">Ouvi · enviar</button>
+        <button id="ouvi-fila" class="botao" type="button">+ Pôr na sessão de escuta</button>
+        <p class="tecnico ouvi-nota">Vai para o Last.fm e o ListenBrainz pela issue "Ouvi".</p>
+      </div>
+
       <div id="manual" hidden>
         <label class="rotulo" for="m-artista">Artista</label>
         <input id="m-artista" class="campo" type="text" autocomplete="off">
@@ -91,6 +113,27 @@
       <button id="comprei" class="botao botao-principal" type="button" hidden>Comprei</button>
       <button id="voltar" class="botao" type="button">← Outro disco</button>
     </section>
+
+    <details id="sessao">
+      <summary><span class="secao-n">Ouvi</span>Sessão de escuta <span id="sessao-n" class="contador"></span></summary>
+      <p class="tecnico">Os discos na ordem em que tocaram. O horário de cada um vem do anterior.</p>
+      <fieldset class="segmentos">
+        <legend class="rotulo">Quando</legend>
+        <label><input type="radio" name="sessao-quando" value="hoje" checked><span>Hoje</span></label>
+        <label><input type="radio" name="sessao-quando" value="ontem"><span>Ontem</span></label>
+      </fieldset>
+      <label class="rotulo" for="sessao-hora">Começou às</label>
+      <input id="sessao-hora" class="campo campo-hora" type="time">
+      <ol id="sessao-fila" class="fila"></ol>
+      <label class="rotulo" for="sessao-disco">Disco da coleção</label>
+      <select id="sessao-disco" class="campo"></select>
+      <button id="sessao-por" class="botao" type="button">+ Pôr na sessão</button>
+      <div id="sessao-resumo" class="ouvi-resumo" aria-live="polite"></div>
+      <button id="sessao-enviar" class="botao botao-principal" type="button">Enviar</button>
+      <button id="sessao-limpar" class="botao" type="button">Limpar a sessão</button>
+      <p class="tecnico ouvi-nota">Vai para o Last.fm e o ListenBrainz pela issue "Ouvi". Sem
+        sinal, a sessão fica guardada aqui.</p>
+    </details>
 
     <details id="checklist">
       <summary><span class="secao-n">04</span>Checklist de inspeção</summary>

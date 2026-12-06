@@ -244,6 +244,50 @@ select.campo {
   cursor: pointer;
 }
 
+/* Segmentos (Ouvi): escolha única; a escolhida fica em tinta, como o número de seção. */
+.segmentos { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); margin: 0; padding: 0; border: 0; min-width: 0; }
+.segmentos legend { grid-column: 1 / -1; padding: 0; }
+.segmentos label { position: relative; display: flex; }
+.segmentos input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.segmentos span {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--toque);
+  border: var(--filete);
+  margin-left: -1px;
+  background: var(--superficie);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.segmentos label:first-of-type span { margin-left: 0; }
+.segmentos input:checked + span { background: var(--numero-fundo); color: var(--numero-texto); border-color: var(--numero-fundo); }
+.segmentos input:focus-visible + span { outline: 2px solid var(--foco); outline-offset: 2px; position: relative; z-index: 1; }
+.segmentos + .segmentos { margin-top: var(--e-3); }
+.campo-hora { font-family: var(--mono); font-size: 15px; }
+.campo-hora:disabled { opacity: 0.55; }
+.ouvi-resumo:not(:empty) { margin-top: var(--e-3); padding: var(--e-3); border: 1px dashed var(--linha); font-size: var(--t-detalhe); }
+.ouvi-resumo p { margin: 0; }
+.ouvi-resumo p + p { margin-top: var(--e-1); }
+.ouvi-resumo .tecnico { margin-top: var(--e-2); font-size: 10px; }
+.ouvi-nota { margin: var(--e-2) 0 0; font-size: 10px; }
+.ouvi .botao-principal { margin-top: var(--e-3); }
+.fila { list-style: none; margin: var(--e-3) 0 0; padding: 0; }
+.fila:not(:empty) { border: var(--filete); background: var(--superficie); }
+.fila li { padding: var(--e-3); border-bottom: var(--filete); }
+.fila li:last-child { border-bottom: 0; }
+.fila .fila-topo { display: flex; align-items: baseline; gap: var(--e-2); }
+.fila .hora { font-family: var(--mono); font-size: 12px; font-weight: 600; padding: 1px 5px; background: var(--numero-fundo); color: var(--numero-texto); }
+.fila .titulo { flex: 1; min-width: 0; font-weight: 800; font-stretch: 110%; }
+.fila .tirar { min-height: 40px; padding: 0 var(--e-2); border: var(--filete); background: transparent; color: var(--texto); font-family: var(--mono); font-size: var(--t-codigo); text-transform: uppercase; cursor: pointer; }
+.fila .tecnico { margin: var(--e-1) 0 var(--e-2); }
+#sessao .botao-principal { margin-top: var(--e-3); }
+.visualmente-oculto { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
 /* Chave (pix, promo): caixa mono que vira bloco rosa quando ligada. */
 .chaves { display: flex; gap: var(--e-2); margin-top: var(--e-3); }
 .chave { position: relative; flex: 1; }
