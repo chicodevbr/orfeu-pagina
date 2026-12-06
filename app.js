@@ -44,6 +44,7 @@
           d.discos.length.toLocaleString("pt-BR") + " DISCOS · " + d.gerado_em.split("-").reverse().join(".");
         prepararSurpresas();
         prepararSessao();
+        prepararAlvos();
         if (q.value) buscar();
       })
       .catch(function () {
@@ -132,7 +133,7 @@
   }
 
   // Uma linha da lista de discos (busca, todas as surpresas): abre a ficha.
-  function itemDisco(d) {
+  function itemDisco(d, semSelo) {
     var li = texto("li");
     var botao = texto("button");
     botao.type = "button";
@@ -143,8 +144,14 @@
     var posse = base.posse(d.ka, d.kt, d.discogs, d.pr);
     if (posse.tenho) detalhe += " · já tenho";
     else if (posse.homonimo) detalhe += " · tenho outro com este nome (" + posse.homonimo + ")";
-    botao.appendChild(texto("span", detalhe, "tecnico"));
-    botao.addEventListener("click", function () { abrir(d); });
+    var linha = texto("span", detalhe, "tecnico");
+    if (!semSelo && !posse.tenho && alvoIds[d.discogs]) linha.appendChild(texto("span", "ALVO", "selo-alvo"));
+    botao.appendChild(linha);
+    botao.addEventListener("click", function () {
+      // Da aba Alvos, o disco abre no Garimpo.
+      if (location.hash) { history.pushState(null, "", location.pathname + location.search); mostrarAba(); }
+      abrir(d);
+    });
     li.appendChild(botao);
     return li;
   }
@@ -796,15 +803,62 @@
     if (!itens.length) return;
     window.open(urlOuvi(s.dia, s.hora, itens), "_blank", "noopener");
   });
-  // Abas: "#ouvi" na URL mostra a sessão de escuta; sem ela, o garimpo. Tocar em ORFEU
-  // recarrega sem o "#ouvi" e volta ao garimpo.
+  // Alvos de fora (orfeu-alvos): ids do Discogs por grupo; o disco e o preço vêm do catálogo.
+  var alvoIds = {};
+  var discoPorDiscogs = {};
+  function prepararAlvos() {
+    var a = dados.alvos || {};
+    dados.discos.forEach(function (d) { if (d.discogs) discoPorDiscogs[d.discogs] = d; });
+    var todos = [].concat(a.amo || [], a.surpresa || [], a.sonho || []);
+    Object.keys(a.genero || {}).forEach(function (g) { todos = todos.concat(a.genero[g]); });
+    todos.forEach(function (id) { if (discoPorDiscogs[id]) alvoIds[id] = true; });
+    var sel = $("alvos-genero");
+    sel.innerHTML = "";
+    Object.keys(a.genero || {}).forEach(function (g) {
+      var op = texto("option", g); op.value = g; sel.appendChild(op);
+    });
+    document.querySelectorAll('input[name="alvos-grupo"]').forEach(function (r) {
+      r.addEventListener("change", desenharAlvos);
+    });
+    sel.addEventListener("change", desenharAlvos);
+    desenharAlvos();
+  }
+  var SOBRE_ALVOS = {
+    amo: "Álbuns que eu amo, até R$ 150, dos que eu mais ouço.",
+    surpresa: "Discos que eu não ouvi, bem avaliados no Discogs, um por artista.",
+    genero: "Os mais baratos do gênero, até dois por artista.",
+    sonho: "Álbuns que eu amo, acima de R$ 150: para ficar de olho."
+  };
+  function desenharAlvos() {
+    var a = dados.alvos || {};
+    var grupo = document.querySelector('input[name="alvos-grupo"]:checked').value;
+    var genero = grupo === "genero";
+    $("alvos-genero").hidden = !genero;
+    $("alvos-genero-rotulo").hidden = !genero;
+    var ids = genero ? (a.genero || {})[$("alvos-genero").value] || [] : a[grupo] || [];
+    var lista = $("alvos-lista");
+    lista.innerHTML = "";
+    var n = 0;
+    ids.forEach(function (id) {
+      var d = discoPorDiscogs[id];
+      if (!d || base.posse(d.ka, d.kt, d.discogs, d.pr).tenho) return;
+      lista.appendChild(itemDisco(d, true));
+      n++;
+    });
+    $("alvos-sobre").textContent = SOBRE_ALVOS[grupo] + " " + n + (n === 1 ? " disco." : " discos.") +
+      (a.gerado_em ? " Lista de " + a.gerado_em.split("-").reverse().join(".") + "." : "");
+  }
+
+  // Abas: "#ouvi" mostra a sessão de escuta, "#alvos" os alvos de fora; sem nada, o garimpo.
+  // Tocar em ORFEU recarrega sem o "#" e volta ao garimpo.
   function mostrarAba() {
-    var ouvi = location.hash === "#ouvi";
-    document.body.classList.toggle("na-ouvi", ouvi);
-    if (ouvi) $("aba-ouvi").setAttribute("aria-current", "page");
-    else $("aba-ouvi").removeAttribute("aria-current");
-    if (!ouvi) $("aba-garimpo").setAttribute("aria-current", "page");
-    else $("aba-garimpo").removeAttribute("aria-current");
+    var aba = { "#ouvi": "ouvi", "#alvos": "alvos" }[location.hash] || "garimpo";
+    document.body.classList.toggle("na-ouvi", aba === "ouvi");
+    document.body.classList.toggle("na-alvos", aba === "alvos");
+    ["garimpo", "alvos", "ouvi"].forEach(function (nome) {
+      if (nome === aba) $("aba-" + nome).setAttribute("aria-current", "page");
+      else $("aba-" + nome).removeAttribute("aria-current");
+    });
     window.scrollTo(0, 0);
   }
   $("aba-garimpo").addEventListener("click", function (e) {

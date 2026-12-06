@@ -294,9 +294,18 @@ body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 .abas { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; border-top: var(--filete); background: var(--fundo); padding-bottom: env(safe-area-inset-bottom); }
 .aba { flex: 1; display: flex; align-items: center; justify-content: center; gap: var(--e-1); min-height: 64px; color: var(--texto); font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; text-decoration: none; -webkit-tap-highlight-color: transparent; }
 .aba + .aba { border-left: var(--filete); }
+.aba { flex-direction: column; gap: 4px; }
+.aba-icone { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: square; }
 .aba[aria-current="page"] { background: var(--numero-fundo); color: var(--numero-texto); }
 body.na-ouvi main > :not(#sessao) { display: none; }
 body:not(.na-ouvi) #sessao { display: none; }
+body.na-alvos main > :not(#alvos) { display: none; }
+body:not(.na-alvos) #alvos { display: none; }
+#alvos .segmentos { margin-top: var(--e-3); }
+#alvos-genero { margin-top: var(--e-3); }
+#alvos [hidden] { display: none; }
+/* Selo ALVO na lista de discos: bloco rosa com texto preto, como o resto do acento. */
+.selo-alvo { display: inline-block; margin-left: var(--e-1); padding: 0 5px; background: var(--acento); color: var(--acento-texto); font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; }
 .visualmente-oculto { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* Chave (pix, promo): caixa mono que vira bloco rosa quando ligada. */

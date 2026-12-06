@@ -114,6 +114,22 @@
       <button id="voltar" class="botao" type="button">← Outro disco</button>
     </section>
 
+    <section id="alvos">
+      <p class="secao"><span class="secao-n">Alvos</span>De fora, prensagem brasileira</p>
+      <p class="tecnico">Rock de fora que eu ainda não tenho. Preço: o menor anúncio do Discogs (a cópia VG+ costuma custar mais). Tocar abre o disco.</p>
+      <fieldset class="segmentos">
+        <legend class="visualmente-oculto">Quais alvos</legend>
+        <label><input type="radio" name="alvos-grupo" value="amo" checked><span>Amo</span></label>
+        <label><input type="radio" name="alvos-grupo" value="surpresa"><span>Surpresa</span></label>
+        <label><input type="radio" name="alvos-grupo" value="genero"><span>Gênero</span></label>
+        <label><input type="radio" name="alvos-grupo" value="sonho"><span>Sonhos</span></label>
+      </fieldset>
+      <label id="alvos-genero-rotulo" for="alvos-genero" class="rotulo" hidden>Gênero</label>
+      <select id="alvos-genero" class="campo" hidden></select>
+      <p id="alvos-sobre" class="tecnico"></p>
+      <ul id="alvos-lista" class="lista-discos"></ul>
+    </section>
+
     <section id="sessao">
       <p class="secao"><span class="secao-n">Ouvi</span>Sessão de escuta</p>
       <p class="tecnico">Os discos na ordem em que tocaram. O horário de cada um vem do anterior.</p>
@@ -174,8 +190,9 @@
   </main>
 
   <nav class="abas" aria-label="Seções">
-    <a id="aba-garimpo" class="aba" href="#" aria-current="page">Garimpo</a>
-    <a id="aba-ouvi" class="aba" href="#ouvi">Ouvi <span id="sessao-n" class="contador"></span></a>
+    <a id="aba-garimpo" class="aba" href="#" aria-current="page"><svg class="aba-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span>Garimpo</span></a>
+    <a id="aba-alvos" class="aba" href="#alvos"><svg class="aba-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg><span>Alvos</span></a>
+    <a id="aba-ouvi" class="aba" href="#ouvi"><svg class="aba-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7"/><rect x="16.5" y="14" width="4.5" height="7"/></svg><span>Ouvi<span id="sessao-n" class="contador"></span></span></a>
   </nav>
 
   <script src="orfeu.js"></script>
