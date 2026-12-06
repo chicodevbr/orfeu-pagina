@@ -1,6 +1,6 @@
 /* Orfeu offline: guarda a página e os dados no aparelho; os dados se renovam quando há sinal. */
 // Mudou algum arquivo da página? Suba a versão, senão o aparelho continua com o guardado.
-const VERSAO = "orfeu-13";
+const VERSAO = "orfeu-14";
 const PAGINA = [
   "./", "index.html", "app.js", "orfeu.js", "aovivo.js", "estilo.css", "manifest.webmanifest", "icone.svg",
   "fontes/archivo.woff2", "fontes/jetbrains-mono.woff2",
