@@ -114,8 +114,8 @@
       <button id="voltar" class="botao" type="button">← Outro disco</button>
     </section>
 
-    <details id="sessao">
-      <summary><span class="secao-n">Ouvi</span>Sessão de escuta <span id="sessao-n" class="contador"></span></summary>
+    <section id="sessao">
+      <p class="secao"><span class="secao-n">Ouvi</span>Sessão de escuta</p>
       <p class="tecnico">Os discos na ordem em que tocaram. O horário de cada um vem do anterior.</p>
       <fieldset class="segmentos">
         <legend class="rotulo">Quando</legend>
@@ -133,7 +133,7 @@
       <button id="sessao-limpar" class="botao" type="button">Limpar a sessão</button>
       <p class="tecnico ouvi-nota">Vai para o Last.fm e o ListenBrainz pela issue "Ouvi". Sem
         sinal, a sessão fica guardada aqui.</p>
-    </details>
+    </section>
 
     <details id="checklist">
       <summary><span class="secao-n">04</span>Checklist de inspeção</summary>
@@ -172,6 +172,11 @@
         base offline.</p>
     </details>
   </main>
+
+  <nav class="abas" aria-label="Seções">
+    <a id="aba-garimpo" class="aba" href="#" aria-current="page">Garimpo</a>
+    <a id="aba-ouvi" class="aba" href="#ouvi">Ouvi <span id="sessao-n" class="contador"></span></a>
+  </nav>
 
   <script src="orfeu.js"></script>
   <script src="aovivo.js"></script>

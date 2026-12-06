@@ -660,7 +660,6 @@
     var s = sessao();
     s.itens.push({ d: meuDisco.d, lado: radio("ouvi-lado") });
     guardarSessao(s);
-    $("sessao").open = true;
     $("ouvi-fila").textContent = "Na sessão (" + s.itens.length + ")";
   });
 
@@ -788,6 +787,26 @@
     if (!itens.length) return;
     window.open(urlOuvi(s.dia, s.hora, itens), "_blank", "noopener");
   });
+  // Abas: "#ouvi" na URL mostra a sessão de escuta; sem ela, o garimpo. Tocar em ORFEU
+  // recarrega sem o "#ouvi" e volta ao garimpo.
+  function mostrarAba() {
+    var ouvi = location.hash === "#ouvi";
+    document.body.classList.toggle("na-ouvi", ouvi);
+    if (ouvi) $("aba-ouvi").setAttribute("aria-current", "page");
+    else $("aba-ouvi").removeAttribute("aria-current");
+    if (!ouvi) $("aba-garimpo").setAttribute("aria-current", "page");
+    else $("aba-garimpo").removeAttribute("aria-current");
+    window.scrollTo(0, 0);
+  }
+  $("aba-garimpo").addEventListener("click", function (e) {
+    e.preventDefault();
+    if (location.hash) history.pushState(null, "", location.pathname + location.search);
+    mostrarAba();
+  });
+  window.addEventListener("hashchange", mostrarAba);
+  window.addEventListener("popstate", mostrarAba);
+  mostrarAba();
+
   $("sessao-limpar").addEventListener("click", function () {
     guardarSessao({ dia: diaDe("hoje"), hora: "", itens: [] });
   });

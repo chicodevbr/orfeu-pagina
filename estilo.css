@@ -288,6 +288,15 @@ select.campo {
 .fila .tirar { min-height: 40px; padding: 0 var(--e-2); border: var(--filete); background: transparent; color: var(--texto); font-family: var(--mono); font-size: var(--t-codigo); text-transform: uppercase; cursor: pointer; }
 .fila .tecnico { margin: var(--e-1) 0 var(--e-2); }
 #sessao .botao-principal { margin-top: var(--e-3); }
+
+/* Abas embaixo (Garimpo | Ouvi): fixas, no alcance do polegar. A aba ativa fica em tinta. */
+body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+.abas { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; border-top: var(--filete); background: var(--fundo); padding-bottom: env(safe-area-inset-bottom); }
+.aba { flex: 1; display: flex; align-items: center; justify-content: center; gap: var(--e-1); min-height: 64px; color: var(--texto); font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.aba + .aba { border-left: var(--filete); }
+.aba[aria-current="page"] { background: var(--numero-fundo); color: var(--numero-texto); }
+body.na-ouvi main > :not(#sessao) { display: none; }
+body:not(.na-ouvi) #sessao { display: none; }
 .visualmente-oculto { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* Chave (pix, promo): caixa mono que vira bloco rosa quando ligada. */
