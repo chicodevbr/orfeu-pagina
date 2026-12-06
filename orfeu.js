@@ -145,6 +145,18 @@
     };
   }
 
+  // O menor anúncio, entre muitas cópias, barato demais para ser de um disco bom (Poor, sem capa).
+  function pisoSuspeito(ref, nv, config) {
+    var corte = config.piso_suspeito;
+    if (!corte || !ref) return false;
+    return Number(nv || 0) >= corte.copias && ref < corte.abaixo_de;
+  }
+
+  function textoPisoSuspeito(ref, nv) {
+    return "menor anúncio no Discogs " + reais(ref) + " entre " + nv +
+      " à venda: provavelmente cópia Poor ou sem capa, não serve de preço";
+  }
+
   function custoEmCasa(referencia, config) {
     return arred(referencia + Number(config.frete.brasil));
   }
@@ -299,6 +311,9 @@
    *         promo, ano_edicao, ano_obra, ja_tenho, homonimo, discogs, pr, ka, kt}
    */
   function avaliar(disco, base, config) {
+    var piso = disco.ref;
+    var suspeito = pisoSuspeito(piso, disco.nv, config);
+    if (suspeito) disco = Object.assign({}, disco, { ref: null, ref_data: "" });
     var razoes = calcular(disco, base, config);
     var aposta = limiteAposta(disco, base, config);
     if (config.orcamento_mes) aposta = Math.min(aposta, Number(config.orcamento_mes));
@@ -310,7 +325,9 @@
     if (disco.ano_edicao && disco.ano_obra && disco.ano_edicao - disco.ano_obra >= 10) {
       avisos.push("reedição de " + disco.ano_edicao + " (obra de " + disco.ano_obra + ")");
     }
-    if (!disco.ref) {
+    if (suspeito) {
+      avisos.push(textoPisoSuspeito(piso, disco.nv));
+    } else if (!disco.ref) {
       avisos.push("sem preço de referência no Discogs");
     } else {
       emCasa = custoEmCasa(disco.ref, config);
@@ -360,6 +377,7 @@
   var api = {
     chave: chave,
     reais: reais,
+    pisoSuspeito: pisoSuspeito,
     Base: Base,
     calcular: calcular,
     avaliar: avaliar,

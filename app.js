@@ -137,7 +137,7 @@
     botao.type = "button";
     botao.appendChild(texto("span", d.a + " – " + d.t, "titulo"));
     var detalhe = [d.ano, d.selo, d.catno].filter(Boolean).join(" · ");
-    if (d.ref) detalhe += " · a partir de " + O.reais(d.ref);
+    if (d.ref && !O.pisoSuspeito(d.ref, d.nv, dados.config)) detalhe += " · a partir de " + O.reais(d.ref);
     if (d.sp) detalhe += " · surpresa";
     var posse = base.posse(d.ka, d.kt, d.discogs, d.pr);
     if (posse.tenho) detalhe += " · já tenho";
@@ -260,7 +260,8 @@
       cartao.appendChild(lombada);
       cartao.appendChild(corpo);
       ficha.appendChild(cartao);
-      $("ref").value = disco.ref || "";
+      // Piso suspeito (Poor entre muitas cópias) não entra no campo: vale só o que eu digitar.
+      $("ref").value = disco.ref && !O.pisoSuspeito(disco.ref, disco.nv, dados.config) ? disco.ref : "";
     }
     $("preco").value = "";
     $("promo").checked = false;
@@ -274,6 +275,10 @@
   // O preço de referência é o anúncio mais barato do Discogs: quase sempre a cópia pior (sem capa,
   // riscada) ou de fora. Serve de piso, não de preço de um disco bom.
   function referencia(disco) {
+    if (O.pisoSuspeito(disco.ref, disco.nv, dados.config)) {
+      return "Discogs: o mais barato de " + disco.nv + " à venda é " + O.reais(disco.ref) +
+        (disco.ref_data ? " (" + disco.ref_data + ")" : "") + ", provavelmente Poor ou sem capa. Não serve de preço: confira com sinal.";
+    }
     var quantos = disco.nv > 1 ? "o mais barato de " + disco.nv + " à venda" : "o único à venda";
     return "Discogs: " + O.reais(disco.ref) + ", " + quantos +
       (disco.ref_data ? " (" + disco.ref_data + ")" : "") +
@@ -396,9 +401,11 @@
       : Object.assign({ artista: atual.a, titulo: atual.t }, atual);
     disco.preco = preco;
     disco.ref = numero("ref");
+    // Campo vazio num disco de piso suspeito: o veredito recebe o piso e diz por que não o usa.
+    if (disco.ref === null && !atual.manual && O.pisoSuspeito(atual.ref, atual.nv, config)) disco.ref = atual.ref;
     disco.estado = $("estado").value;
     disco.promo = $("promo").checked;
-    if (!atual.manual && disco.ref !== atual.ref) delete disco.ref_data;
+    if (!atual.manual && disco.ref !== atual.ref) { delete disco.ref_data; delete disco.nv; }
 
     var v = O.avaliar(disco, base, config);
     ultimo = { disco: disco, v: v, etiqueta: etiqueta };
