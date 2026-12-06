@@ -247,6 +247,7 @@
       var edicao = [disco.ano, disco.selo, disco.catno].filter(Boolean).join(" · ");
       if (edicao) corpo.appendChild(texto("p", edicao, "tecnico"));
       if (disco.ref) corpo.appendChild(texto("p", referencia(disco), "referencia"));
+      if (disco.br) corpo.appendChild(texto("p", copiaBoa(disco), "referencia copia-boa"));
       if (disco.sp) corpo.appendChild(texto("p", "Surpresa: " + disco.sp + " " + nota(disco) + ".", "referencia"));
       if (disco.dest && disco.dest.length) {
         corpo.appendChild(texto("p", "Faixas fortes: " + disco.dest.join("; "), "faixas"));
@@ -285,6 +286,14 @@
     return "Discogs: " + O.reais(disco.ref) + ", " + quantos +
       (disco.ref_data ? " (" + disco.ref_data + ")" : "") +
       ". É o piso, quase sempre a cópia pior; um disco bom costuma valer mais.";
+  }
+
+  // Cópia VG+ ou melhor em loja brasileira do Discogs (orfeu-lojas), só quando destoa do piso.
+  // É o preço pedido pela loja, não o pago: aviso, não referência.
+  function copiaBoa(disco) {
+    var copias = disco.brn > 1 ? disco.brn + " cópias VG+ ou melhor" : "cópia VG+ ou melhor";
+    return "Loja brasileira no Discogs: " + copias + " a partir de " + O.reais(disco.br) +
+      " (" + disco.brl + (dados.lojas_data ? ", " + dados.lojas_data : "") + "). Preço pedido, não pago.";
   }
 
   // Busca já preenchida no Discogs, Enjoei e Mercado Livre, para conferir com sinal.
