@@ -304,6 +304,15 @@ body:not(.na-alvos) #alvos { display: none; }
 #alvos .segmentos { margin-top: var(--e-3); }
 #alvos-genero { margin-top: var(--e-3); }
 #alvos [hidden] { display: none; }
+/* Desejos: a capa grande o bastante para reconhecer o disco na caixa do sebo. */
+.desejo { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--e-3); padding: var(--e-3); border: var(--filete); background: var(--superficie); }
+.desejo + .desejo { margin-top: -1px; }
+.desejo-capa { display: block; width: 96px; height: 96px; border: var(--filete); background: var(--fundo); }
+.desejo-capa img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.desejo .titulo { display: block; font-size: 17px; font-weight: 700; font-stretch: 110%; line-height: 1.2; }
+.desejo .artista { display: block; }
+.desejo-edicoes { list-style: none; margin: var(--e-2) 0 0; padding: 0; }
+.desejo-edicoes button { display: block; width: 100%; min-height: var(--toque); padding: var(--e-1) 0; border: 0; border-top: var(--filete); background: none; text-align: left; }
 /* Selo ALVO na lista de discos: bloco rosa com texto preto, como o resto do acento. */
 .selo-alvo { display: inline-block; margin-left: var(--e-1); padding: 0 5px; background: var(--acento); color: var(--acento-texto); font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; }
 .visualmente-oculto { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

@@ -30,11 +30,25 @@
     return el;
   }
 
+  // Prensagem da lista de desejos que o catálogo não traz entra nele, para a busca achar.
+  function juntarDesejos(d) {
+    var ja = {};
+    d.discos.forEach(function (x) { if (x.discogs) ja[x.discogs] = true; });
+    (d.desejos || []).forEach(function (w) {
+      w.ed.forEach(function (e) {
+        if (ja[e.discogs]) return;
+        d.discos.push({ a: w.a, t: w.t, ka: w.ka, kt: w.kt, ano: e.ano, selo: e.selo, catno: e.catno,
+          ref: e.ref, nv: e.nv, tem: e.tem, discogs: e.discogs, origem: "desejo" });
+      });
+    });
+  }
+
   function carregar() {
     fetch("dados.json")
       .then(function (r) { return r.json(); })
       .then(function (d) {
         dados = d;
+        juntarDesejos(d);
         base = new O.Base(d);
         indice = d.discos.map(function (disco) {
           var palheiro = [disco.a, disco.t, disco.selo || "", disco.catno || ""].join(" ");
@@ -810,8 +824,9 @@
     var a = dados.alvos || {};
     dados.discos.forEach(function (d) { if (d.discogs) discoPorDiscogs[d.discogs] = d; });
     var todos = [].concat(a.amo || [], a.surpresa || [], a.sonho || []);
+    (dados.desejos || []).forEach(function (w) { w.ed.forEach(function (e) { todos.push(e.discogs); }); });
     Object.keys(a.genero || {}).forEach(function (g) { todos = todos.concat(a.genero[g]); });
-    todos.forEach(function (id) { if (discoPorDiscogs[id]) alvoIds[id] = true; });
+    todos.forEach(function (id) { alvoIds[id] = true; });
     var sel = $("alvos-genero");
     sel.innerHTML = "";
     Object.keys(a.genero || {}).forEach(function (g) {
@@ -824,6 +839,7 @@
     desenharAlvos();
   }
   var SOBRE_ALVOS = {
+    desejos: "Os que eu escolhi. Toque na capa para vê-la grande; na edição, para abrir o disco.",
     amo: "Álbuns que eu amo, até R$ 150, dos que eu mais ouço.",
     surpresa: "Discos que eu não ouvi, bem avaliados no Discogs, um por artista.",
     genero: "Os mais baratos do gênero, até dois por artista.",
@@ -839,6 +855,13 @@
     var lista = $("alvos-lista");
     lista.innerHTML = "";
     var n = 0;
+    if (grupo === "desejos") {
+      (dados.desejos || []).forEach(function (w) {
+        if (base.posse(w.ka, w.kt, null, []).tenho) return;
+        lista.appendChild(itemDesejo(w));
+        n++;
+      });
+    }
     ids.forEach(function (id) {
       var d = discoPorDiscogs[id];
       if (!d || base.posse(d.ka, d.kt, d.discogs, d.pr).tenho) return;
@@ -847,6 +870,52 @@
     });
     $("alvos-sobre").textContent = SOBRE_ALVOS[grupo] + " " + n + (n === 1 ? " disco." : " discos.") +
       (a.gerado_em ? " Lista de " + a.gerado_em.split("-").reverse().join(".") + "." : "");
+  }
+
+  // Um desejo: a capa (toque abre a grande) e cada prensagem brasileira, que abre o disco.
+  function itemDesejo(w) {
+    var li = texto("li", null, "desejo");
+    var principal = w.ed[0] || {};
+    var capa = texto("a", null, "desejo-capa");
+    if (principal.capa_g) {
+      capa.href = principal.capa_g;
+      capa.target = "_blank";
+      capa.rel = "noopener";
+    }
+    capa.setAttribute("aria-label", "Capa de " + w.t + ", em tamanho grande");
+    if (principal.capa) {
+      var img = texto("img");
+      img.src = principal.capa;
+      img.alt = "";
+      img.loading = "lazy";
+      capa.appendChild(img);
+    }
+    li.appendChild(capa);
+    var corpo = texto("div");
+    corpo.appendChild(texto("span", w.t, "titulo"));
+    corpo.appendChild(texto("span", w.a + (w.ano ? " · " + w.ano : "") + (w.nota ? " · " + w.nota : ""), "artista"));
+    var eds = texto("ul", null, "desejo-edicoes");
+    w.ed.forEach(function (e) {
+      var item = texto("li");
+      var botao = texto("button");
+      botao.type = "button";
+      var detalhe = [e.ano, e.selo, e.catno].filter(Boolean).join(" · ");
+      detalhe += e.ref ? " · a partir de " + O.reais(e.ref) + " (" + e.nv + " à venda)" : " · nenhum à venda";
+      botao.appendChild(texto("span", detalhe, "tecnico"));
+      botao.addEventListener("click", function () {
+        var d = discoPorDiscogs[e.discogs] || {
+          a: w.a, t: w.t, ka: w.ka, kt: w.kt, ano: e.ano, selo: e.selo, catno: e.catno,
+          ref: e.ref, nv: e.nv, tem: e.tem, discogs: e.discogs, origem: "desejo"
+        };
+        if (location.hash) { history.pushState(null, "", location.pathname + location.search); mostrarAba(); }
+        abrir(d);
+      });
+      item.appendChild(botao);
+      eds.appendChild(item);
+    });
+    corpo.appendChild(eds);
+    li.appendChild(corpo);
+    return li;
   }
 
   // Abas: "#ouvi" mostra a sessão de escuta, "#alvos" os alvos de fora; sem nada, o garimpo.
