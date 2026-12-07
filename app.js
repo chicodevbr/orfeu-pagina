@@ -839,11 +839,11 @@
     desenharAlvos();
   }
   var SOBRE_ALVOS = {
-    desejos: "Os que eu escolhi. Toque na capa para vê-la grande; na edição, para abrir o disco.",
-    amo: "Álbuns que eu amo, até R$ 150, dos que eu mais ouço.",
-    surpresa: "Discos que eu não ouvi, bem avaliados no Discogs, um por artista.",
-    genero: "Os mais baratos do gênero, até dois por artista.",
-    sonho: "Álbuns que eu amo, acima de R$ 150: para ficar de olho."
+    desejos: "Minha lista: os que eu escolhi. Toque na capa para vê-la grande; na edição, para abrir o disco.",
+    amo: "Escolha do Orfeu: álbuns que eu amo, até R$ 150, dos que eu mais ouço.",
+    surpresa: "Escolha do Orfeu: discos que eu não ouvi, bem avaliados no Discogs, um por artista.",
+    genero: "Escolha do Orfeu: os mais baratos do gênero, até dois por artista.",
+    sonho: "Escolha do Orfeu: álbuns que eu amo, mais caros (acima de R$ 150): esperar a cópia certa pelo preço certo."
   };
   function desenharAlvos() {
     var a = dados.alvos || {};
@@ -993,7 +993,13 @@
   });
 
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    navigator.serviceWorker.register("sw.js").catch(function () { /* sem offline */ });
+    // Versão nova instalada: recarrega uma vez para a página nova aparecer já, sem fechar o app.
+    var tinhaControle = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (tinhaControle && !window.__recarregou) { window.__recarregou = true; location.reload(); }
+    });
+    navigator.serviceWorker.register("sw.js").then(function (reg) { reg.update(); })
+      .catch(function () { /* sem offline */ });
   }
   carregar();
 })();
