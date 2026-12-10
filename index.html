@@ -50,7 +50,7 @@
       <div id="antes" class="antes" hidden></div>
 
       <div id="ouvi" class="ouvi" hidden>
-        <p class="secao"><span class="secao-n">Ouvi</span>Mandar a escuta</p>
+        <p class="secao"><span class="secao-n">Ouvi</span>Mandar a escuta <span id="ouvi-fora" class="selo-fora" hidden>Não é meu</span></p>
         <fieldset class="segmentos">
           <legend class="rotulo">O que tocou</legend>
           <label><input type="radio" name="ouvi-lado" value="" checked><span>Inteiro</span></label>
@@ -142,9 +142,10 @@
       <label class="rotulo" for="sessao-hora">Começou às</label>
       <input id="sessao-hora" class="campo campo-hora" type="time">
       <ol id="sessao-fila" class="fila"></ol>
-      <label class="rotulo" for="sessao-disco">Disco da coleção</label>
-      <select id="sessao-disco" class="campo"></select>
-      <button id="sessao-por" class="botao" type="button">+ Pôr na sessão</button>
+      <label class="rotulo" for="sessao-busca">Pôr um disco: busca ou link do Discogs</label>
+      <input id="sessao-busca" class="campo" type="search" autocomplete="off" enterkeyhint="search"
+             placeholder="artista ou título">
+      <ul id="sessao-achados" class="lista-discos sessao-achados"></ul>
       <div id="sessao-resumo" class="ouvi-resumo" aria-live="polite"></div>
       <button id="sessao-enviar" class="botao botao-principal" type="button">Enviar</button>
       <button id="sessao-limpar" class="botao" type="button">Limpar a sessão</button>

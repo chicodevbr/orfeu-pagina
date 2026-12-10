@@ -337,6 +337,8 @@ body:not(.na-alvos) #alvos { display: none; }
 .chave input:focus-visible + span { outline: 2px solid var(--foco); outline-offset: 2px; }
 
 /* Resultados da busca */
+.selo-fora { display: inline-block; margin-left: var(--e-1); padding: 0 5px; border: var(--filete); font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.sessao-achados .selo-alvo, .sessao-achados .selo-fora { margin: 0 var(--e-2) 0 0; }
 .lista-discos { list-style: none; padding: 0; margin: var(--e-3) 0 0; }
 .lista-discos li + li { margin-top: -1px; }
 .lista-discos button {
