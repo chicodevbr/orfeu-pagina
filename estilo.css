@@ -339,6 +339,21 @@ body:not(.na-alvos) #alvos { display: none; }
 /* Resultados da busca */
 .selo-fora { display: inline-block; margin-left: var(--e-1); padding: 0 5px; border: var(--filete); font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .sessao-achados .selo-alvo, .sessao-achados .selo-fora { margin: 0 var(--e-2) 0 0; }
+/* Importar: a lista de edições com o custo em casa e a conta linha a linha. */
+.importar .lista-discos { margin-top: var(--e-3); }
+.importar .em-casa { float: right; font-weight: 800; font-size: 18px; margin-left: var(--e-2); }
+.importar .aviso-importar { margin: var(--e-3) 0 0; padding: var(--e-2) var(--e-3); background: var(--numero-fundo); color: var(--numero-texto); font-size: var(--t-detalhe); }
+.importar .nota-importar { margin: var(--e-2) 0 0; font-family: var(--mono); font-size: 11px; color: var(--texto-2); }
+.conta-titulo { margin: 0 0 var(--e-2); font-weight: 800; font-size: 18px; }
+.conta { margin: 0 0 var(--e-3); border: var(--filete); background: var(--superficie); font-family: var(--mono); font-size: 13px; }
+.conta div { display: flex; justify-content: space-between; gap: var(--e-2); padding: var(--e-2) var(--e-3); border-top: 1px solid var(--linha, #c9c8c2); }
+.conta div:first-child { border-top: 0; }
+.conta div:last-child { font-weight: 600; font-size: 15px; border-top: var(--filete); }
+.conta dt, .conta dd { margin: 0; }
+.importar .campo + .rotulo { display: block; margin-top: var(--e-3); }
+.conta-comparar { margin: var(--e-3) 0 0; padding: var(--e-2) var(--e-3); background: var(--acento); color: var(--acento-texto); font-size: var(--t-detalhe); }
+.conta-br { margin: var(--e-3) 0 0; padding: var(--e-2) var(--e-3); border: 1px dashed currentColor; font-size: var(--t-detalhe); }
+
 /* Lacrado: oficial (rosa) ou não oficial (tinta), com as edições do Discogs. */
 .lacrado-linha { display: flex; gap: var(--e-2); }
 .lacrado-linha .campo { flex: 1; min-width: 0; font-family: var(--mono); font-size: 15px; }

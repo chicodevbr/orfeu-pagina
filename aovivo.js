@@ -212,7 +212,65 @@
     };
   }
 
+  // Importar: as edições oficiais em vinil do mesmo álbum (o master do Discogs), as mais comuns
+  // e as brasileiras, cada uma com o menor anúncio em reais. `quantas` de fora, até 3 brasileiras.
+  function versao(v) {
+    var formato = String(v.format || "");
+    var comunidade = (v.stats && v.stats.community) || {};
+    return {
+      discogs: v.id,
+      selo: nomeLimpo(v.label || ""),
+      catno: String(v.catno || "").split(",")[0].trim(),
+      pais: v.country || "",
+      ano: parseInt(v.released, 10) || 0,
+      formato: formato,
+      tem: comunidade.in_collection || 0,
+      pirata: formato.indexOf("Unofficial Release") >= 0,
+    };
+  }
+  function escolherEdicoes(versoes, quantas) {
+    var oficiais = versoes.filter(function (v) { return !v.pirata; })
+      .sort(function (a, b) { return b.tem - a.tem; });
+    var br = oficiais.filter(function (v) { return v.pais === "Brazil"; }).slice(0, 3);
+    var fora = oficiais.filter(function (v) { return v.pais !== "Brazil"; }).slice(0, quantas || 6);
+    return br.concat(fora);
+  }
+  Cliente.prototype.edicoes = function (releaseId, quantas) {
+    var self = this;
+    return self.json("/releases/" + releaseId).then(function (ficha) {
+      if (!ficha.master_id) return { titulo: ficha.title, edicoes: [] };
+      var pagina = function (n) {
+        return self.json("/masters/" + ficha.master_id + "/versions",
+          { format: "Vinyl", per_page: 100, page: n });
+      };
+      return pagina(1).then(function (d) {
+        var pags = (d.pagination && d.pagination.pages) || 1;
+        return (pags > 1 ? pagina(2).catch(function () { return { versions: [] }; })
+          : Promise.resolve({ versions: [] }))
+          .then(function (d2) { return (d.versions || []).concat(d2.versions || []); });
+      }).then(function (versoes) {
+        var escolhidas = escolherEdicoes(versoes.map(versao), quantas);
+        return Promise.all(escolhidas.map(function (e) {
+          return self.json("/marketplace/stats/" + e.discogs, { curr_abbr: "BRL" })
+            .catch(function () { return null; })
+            .then(function (p) {
+              var menor = (p && p.lowest_price) || {};
+              if (menor.value && (menor.currency || "BRL") === "BRL") {
+                e.ref = Math.round(menor.value * 100) / 100;
+                e.nv = p.num_for_sale || 0;
+              }
+              return e;
+            });
+        })).then(function (edicoes) {
+          return { titulo: ficha.title, artista: creditos(ficha.artists), edicoes: edicoes };
+        });
+      });
+    });
+  };
+
   var api = {
+    versao: versao,
+    escolherEdicoes: escolherEdicoes,
     codigoLimpo: codigoLimpo,
     lacrado: lacrado,
     nomeLimpo: nomeLimpo,

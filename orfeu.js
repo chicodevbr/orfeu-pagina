@@ -166,10 +166,28 @@
     return config.frete.centavos_brasil.indexOf(centavos) < 0;
   }
 
-  function custoDoExterior(referencia, config) {
+  // `frete`: o frete de fora em reais (padrão: o da config), para a conta da importação.
+  function custoDoExterior(referencia, config, frete) {
     var f = config.frete;
-    var base = ((referencia + f.exterior) * (1 + f.imposto_exterior)) / (1 - f.icms);
+    var envio = frete == null ? f.exterior : Number(frete);
+    var base = ((referencia + envio) * (1 + f.imposto_exterior)) / (1 - f.icms);
     return arred(base + f.taxa_correios);
+  }
+
+  // A conta linha a linha (disco, frete, imposto, ICMS por dentro, Correios → em casa).
+  function contaDoExterior(referencia, config, frete) {
+    var f = config.frete;
+    var envio = frete == null ? Number(f.exterior) : Number(frete);
+    var comImposto = (referencia + envio) * (1 + f.imposto_exterior);
+    var comIcms = comImposto / (1 - f.icms);
+    return {
+      disco: arred(referencia),
+      frete: arred(envio),
+      imposto: arred(comImposto - referencia - envio),
+      icms: arred(comIcms - comImposto),
+      correios: arred(Number(f.taxa_correios)),
+      total: custoDoExterior(referencia, config, envio),
+    };
   }
 
   function regravacao(disco, base) {
@@ -384,6 +402,9 @@
     limiteAposta: limiteAposta,
     calcularTeto: calcularTeto,
     custoEmCasa: custoEmCasa,
+    custoDoExterior: custoDoExterior,
+    contaDoExterior: contaDoExterior,
+    provavelExterior: provavelExterior,
     precoComDesconto: precoComDesconto,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

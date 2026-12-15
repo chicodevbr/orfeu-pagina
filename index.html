@@ -122,6 +122,22 @@
       <p class="secao"><span class="secao-n">03</span>Veredito</p>
       <div id="veredito" aria-live="polite"></div>
       <button id="comprei" class="botao botao-principal" type="button" hidden>Comprei</button>
+
+      <div id="importar" class="importar" hidden>
+        <button id="importar-ver" class="botao" type="button">Importar? Edições e custo em casa</button>
+        <div id="importar-lista" aria-live="polite"></div>
+        <div id="importar-conta" hidden>
+          <p class="secao"><span class="secao-n">Importar</span>A conta</p>
+          <p id="conta-titulo" class="conta-titulo"></p>
+          <dl id="conta-linhas" class="conta"></dl>
+          <label class="rotulo" for="conta-frete">Frete de fora (R$)</label>
+          <input id="conta-frete" class="campo" type="text" inputmode="decimal" autocomplete="off">
+          <label class="rotulo" for="conta-loja">Preço final numa loja com imposto incluso (iMusic, intermediário…)</label>
+          <input id="conta-loja" class="campo" type="text" inputmode="decimal" autocomplete="off" placeholder="R$">
+          <p id="conta-comparar" class="conta-comparar" aria-live="polite" hidden></p>
+          <p id="conta-br" class="conta-br" hidden></p>
+        </div>
+      </div>
       <button id="voltar" class="botao" type="button">← Outro disco</button>
     </section>
 

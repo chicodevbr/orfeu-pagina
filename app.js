@@ -141,6 +141,153 @@
     }).catch(falhaAoVivo);
   }
 
+  // Importar: as edições oficiais do álbum (o master do Discogs) com o custo em casa; tocar numa
+  // abre a conta linha a linha, com o frete ajustável e o preço de uma loja que já cobra o imposto.
+  var importacao = null;
+  function prepararImportar() {
+    importacao = null;
+    $("importar").hidden = !(atual && atual.discogs);
+    $("importar-ver").hidden = false;
+    $("importar-lista").innerHTML = "";
+    $("importar-conta").hidden = true;
+  }
+  function emCasa(e) {
+    if (!e.ref) return null;
+    return e.pais === "Brazil" ? O.custoEmCasa(e.ref, dados.config) : O.custoDoExterior(e.ref, dados.config);
+  }
+  // Piso suspeito (muitas cópias, anúncio baratíssimo: quase sempre cópia ruim) fica fora da comparação.
+  function suspeita(e) { return !!e.ref && O.pisoSuspeito(e.ref, e.nv, dados.config); }
+  function nomeEdicao(e) {
+    return [e.selo, e.ano || "s/ data"].filter(Boolean).join(" ") + (e.pais && e.pais !== "Brazil" ? " · " + e.pais : "");
+  }
+  function verImportar() {
+    var lugar = $("importar-lista");
+    lugar.innerHTML = "";
+    if (!token()) {
+      lugar.appendChild(texto("p", "Precisa do token do Discogs: cole em Ajustes, lá embaixo.", "nota-importar"));
+      return;
+    }
+    $("importar-ver").hidden = true;
+    lugar.appendChild(texto("p", "Consultando as edições no Discogs…", "nota-importar"));
+    var disco = atual;
+    new window.OrfeuAoVivo.Cliente(token()).edicoes(disco.discogs).then(function (r) {
+      if (atual !== disco) return;
+      importacao = r;
+      desenharImportar();
+    }).catch(function (e) {
+      lugar.innerHTML = "";
+      lugar.appendChild(texto("p", "Consulta: " + e.message + ".", "nota-importar"));
+      $("importar-ver").hidden = false;
+    });
+  }
+  function desenharImportar() {
+    var lugar = $("importar-lista");
+    lugar.innerHTML = "";
+    var edicoes = importacao.edicoes;
+    if (!edicoes.length) {
+      lugar.appendChild(texto("p", "O Discogs não tem outras edições oficiais deste álbum.", "nota-importar"));
+      return;
+    }
+    lugar.appendChild(texto("p", "Só edições oficiais · menor anúncio no Discogs hoje", "nota-importar"));
+    var lista = texto("ul", null, "lista-discos");
+    edicoes.forEach(function (e) {
+      var li = texto("li");
+      var botao = texto("button");
+      botao.type = "button";
+      var custo = emCasa(e);
+      botao.appendChild(texto("span", custo ? "~" + O.reais(custo) : "sem anúncio", "em-casa"));
+      var titulo = texto("span", null, "titulo");
+      if (e.pais === "Brazil") titulo.appendChild(texto("span", "BR", "selo-alvo"));
+      titulo.appendChild(document.createTextNode(nomeEdicao(e)));
+      botao.appendChild(titulo);
+      botao.appendChild(texto("span", [e.catno, e.nv ? e.nv + " à venda" : "", e.ref ? O.reais(e.ref) : "",
+        e.ref ? (e.pais === "Brazil" ? "frete no Brasil" : "de fora") : "",
+        suspeita(e) ? "piso suspeito: cópia ruim?" : ""].filter(Boolean).join(" · "), "tecnico"));
+      botao.disabled = !e.ref;
+      botao.addEventListener("click", function () { abrirConta(e); });
+      li.appendChild(botao);
+      lista.appendChild(li);
+    });
+    lugar.appendChild(lista);
+    var br = melhorBr();
+    var fora = edicoes.filter(function (e) { return e.pais !== "Brazil" && e.ref && !suspeita(e); })
+      .sort(function (a, b) { return emCasa(a) - emCasa(b); })[0];
+    if (br && fora) {
+      var cb = emCasa(br), cf = emCasa(fora);
+      lugar.appendChild(texto("p", cb <= cf
+        ? "A brasileira chega em casa por " + O.reais(cb) + "; a importada mais em conta, por ~" + O.reais(cf) + "."
+        : "A importada mais em conta (~" + O.reais(cf) + ") sai abaixo da brasileira (" + O.reais(cb) + ").",
+        "aviso-importar"));
+    }
+    var f = dados.config.frete;
+    lugar.appendChild(texto("p", "\"De fora\" é estimativa: anúncio + " + O.reais(f.exterior) + " de frete, " +
+      Math.round(f.imposto_exterior * 100) + "% de imposto, ICMS " + Math.round(f.icms * 100) + "% e " +
+      O.reais(f.taxa_correios) + " dos Correios. O Discogs não diz de onde é o vendedor.", "nota-importar"));
+  }
+  function melhorBr() {
+    return importacao.edicoes.filter(function (e) { return e.pais === "Brazil" && e.ref && !suspeita(e); })
+      .sort(function (a, b) { return a.ref - b.ref; })[0] || null;
+  }
+  var contaAtual = null;
+  function abrirConta(e) {
+    contaAtual = e;
+    $("importar-conta").hidden = false;
+    $("conta-titulo").textContent = (importacao.titulo || "") + " · " + nomeEdicao(e);
+    $("conta-frete").value = e.pais === "Brazil" ? dados.config.frete.brasil : dados.config.frete.exterior;
+    $("conta-loja").value = "";
+    desenharConta();
+    $("importar-conta").scrollIntoView({ block: "start" });
+  }
+  function desenharConta() {
+    var e = contaAtual;
+    if (!e) return;
+    var frete = numero("conta-frete");
+    var linhas = $("conta-linhas");
+    linhas.innerHTML = "";
+    var linha = function (rotulo, valor) {
+      var d = texto("div");
+      d.appendChild(texto("dt", rotulo));
+      d.appendChild(texto("dd", valor));
+      linhas.appendChild(d);
+    };
+    var total;
+    if (e.pais === "Brazil") {
+      total = Math.round((e.ref + (frete || 0)) * 100) / 100;
+      linha("Disco (menor anúncio)", O.reais(e.ref));
+      linha("Frete no Brasil", "+ " + O.reais(frete || 0));
+    } else {
+      var c = O.contaDoExterior(e.ref, dados.config, frete == null ? 0 : frete);
+      total = c.total;
+      var f = dados.config.frete;
+      linha("Disco (menor anúncio)", O.reais(c.disco));
+      linha("Frete de fora", "+ " + O.reais(c.frete));
+      linha("Imposto " + Math.round(f.imposto_exterior * 100) + "%", "+ " + O.reais(c.imposto));
+      linha("ICMS " + Math.round(f.icms * 100) + "% (por dentro)", "+ " + O.reais(c.icms));
+      linha("Taxa dos Correios", "+ " + O.reais(c.correios));
+    }
+    linha("Em casa", "~" + O.reais(total));
+    var loja = numero("conta-loja");
+    var comparar = $("conta-comparar");
+    comparar.hidden = loja == null;
+    if (loja != null) {
+      var dif = Math.round((total - loja) * 100) / 100;
+      comparar.textContent = "Na loja por " + O.reais(loja) + ": " + (dif > 0
+        ? "sai " + O.reais(dif) + " mais barato que pelo Discogs, sem surpresa na alfândega."
+        : dif < 0 ? "sai " + O.reais(-dif) + " mais caro que pelo Discogs (estimativa)."
+        : "dá o mesmo que pelo Discogs.");
+    }
+    var br = melhorBr();
+    var notaBr = $("conta-br");
+    notaBr.hidden = !br || br === e;
+    if (br && br !== e) {
+      notaBr.textContent = "A brasileira (" + nomeEdicao(br) + ") chega por ~" + O.reais(emCasa(br)) +
+        ". Importar só vale se for a edição que você quer.";
+    }
+  }
+  $("importar-ver").addEventListener("click", verImportar);
+  $("conta-frete").addEventListener("input", desenharConta);
+  $("conta-loja").addEventListener("input", desenharConta);
+
   // Lacrado: o código do plástico → oficial ou não oficial, pelas edições do Discogs (precisa
   // de sinal e do token). Tocar numa edição abre a ficha e o veredito, como na busca ao vivo.
   function conferirLacrado() {
@@ -370,6 +517,7 @@
     desenharConferir();
     desenharAntes();
     prepararOuvi();
+    prepararImportar();
     (atual.manual ? $("m-artista") : $("preco")).focus();
     avaliar();
   }
