@@ -339,6 +339,18 @@ body:not(.na-alvos) #alvos { display: none; }
 /* Resultados da busca */
 .selo-fora { display: inline-block; margin-left: var(--e-1); padding: 0 5px; border: var(--filete); font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .sessao-achados .selo-alvo, .sessao-achados .selo-fora { margin: 0 var(--e-2) 0 0; }
+/* Lacrado: oficial (rosa) ou não oficial (tinta), com as edições do Discogs. */
+.lacrado-linha { display: flex; gap: var(--e-2); }
+.lacrado-linha .campo { flex: 1; min-width: 0; font-family: var(--mono); font-size: 15px; }
+.lacrado-linha .botao { width: auto; margin-top: 0; padding: 0 var(--e-3); }
+.lacrado-resultado:not(:empty) { margin-top: var(--e-3); border: var(--filete); background: var(--superficie); }
+.lacrado-faixa { margin: 0; padding: var(--e-2) var(--e-3); font-family: var(--mono); font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.lacrado-faixa.oficial { background: var(--acento); color: var(--acento-texto); }
+.lacrado-faixa.pirata { background: var(--numero-fundo); color: var(--numero-texto); }
+.lacrado-resultado > p:not(.lacrado-faixa) { margin: var(--e-3); font-size: var(--t-detalhe); }
+.lacrado-resultado .lista-discos { margin: 0 var(--e-3) var(--e-3); }
+.lacrado-resultado .selo-alvo, .lacrado-resultado .selo-fora { margin: 0 var(--e-2) 0 0; }
+.selo-pirata { display: inline-block; margin: 0 var(--e-2) 0 0; padding: 0 5px; background: var(--numero-fundo); color: var(--numero-texto); font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; }
 .lista-discos { list-style: none; padding: 0; margin: var(--e-3) 0 0; }
 .lista-discos li + li { margin-top: -1px; }
 .lista-discos button {

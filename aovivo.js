@@ -154,7 +154,67 @@
     ]).then(function (r) { return disco(r[0], r[1], hoje, chave, conhecido); });
   };
 
+  // Lacrado: o código de barras (só dígitos) ou o nº de catálogo do plástico → as edições em vinil
+  // que o Discogs tem com ele (até 100). Cada uma diz se é "Unofficial Release" (pirata).
+  function codigoLimpo(codigo) {
+    var c = String(codigo || "").trim();
+    var digitos = c.replace(/[\s-]/g, "");
+    // EAN-8, UPC (12), EAN-13 e 14 dígitos; "066 791835 1" (10) é número de catálogo.
+    return /^(\d{8}|\d{12,14})$/.test(digitos) ? { barcode: digitos } : { catno: c };
+  }
+  Cliente.prototype.conferir = function (codigo) {
+    var self = this;
+    var buscar = function (params) {
+      params.type = "release";
+      params.format = "Vinyl";
+      params.per_page = 100;
+      return self.json("/database/search", params).then(function (d) {
+        return (d.results || []).map(function (r) {
+          var x = doBusca(r);
+          x.pirata = (r.format || []).indexOf("Unofficial Release") >= 0;
+          return x;
+        });
+      });
+    };
+    var params = codigoLimpo(codigo);
+    // Código de barras que o Discogs não conhece: tenta como número de catálogo.
+    return buscar(params).then(function (lista) {
+      return lista.length || !params.barcode ? lista : buscar({ catno: String(codigo).trim() });
+    });
+  };
+  // As edições → o aviso. "oficial": só oficiais; "pirata": só não oficiais; "misto": as duas
+  // (lacrado e novo com número antigo costuma ser a pirata); "nada": o Discogs não conhece.
+  // Edições iguais (selo, ano, país) viram um grupo, com quantas versões tem.
+  var RECENTE = 2005;
+  function grupos(lista) {
+    var por = {}, ordem = [];
+    lista.forEach(function (x) {
+      var k = [x.selo, x.ano, x.pais].join("|");
+      if (!por[k]) { por[k] = { selo: x.selo, ano: x.ano, pais: x.pais, catno: x.catno, a: x.a, t: x.t,
+        discogs: x.discogs, tem: 0, versoes: 0 }; ordem.push(por[k]); }
+      por[k].versoes += 1;
+      por[k].tem += x.tem || 0;
+      if ((x.tem || 0) > (por[k].maior || -1)) { por[k].maior = x.tem || 0; por[k].discogs = x.discogs; }
+    });
+    return ordem.sort(function (a, b) { return b.tem - a.tem; });
+  }
+  function lacrado(lista) {
+    var piratas = lista.filter(function (x) { return x.pirata; });
+    var oficiais = lista.filter(function (x) { return !x.pirata; });
+    var tipo = !lista.length ? "nada" : !piratas.length ? "oficial" : !oficiais.length ? "pirata" : "misto";
+    var recentes = oficiais.filter(function (x) { return x.ano >= RECENTE; });
+    return {
+      tipo: tipo,
+      oficiais: grupos(oficiais),
+      piratas: grupos(piratas),
+      // Misto sem oficial recente: lacrado e novo, com esse número, é quase certamente pirata.
+      lacradoSuspeito: tipo === "pirata" || (tipo === "misto" && !recentes.length),
+    };
+  }
+
   var api = {
+    codigoLimpo: codigoLimpo,
+    lacrado: lacrado,
     nomeLimpo: nomeLimpo,
     creditos: creditos,
     principal: principal,

@@ -141,6 +141,83 @@
     }).catch(falhaAoVivo);
   }
 
+  // Lacrado: o código do plástico → oficial ou não oficial, pelas edições do Discogs (precisa
+  // de sinal e do token). Tocar numa edição abre a ficha e o veredito, como na busca ao vivo.
+  function conferirLacrado() {
+    var codigo = $("lacrado-codigo").value.trim();
+    var lugar = $("lacrado-resultado");
+    lugar.innerHTML = "";
+    if (!codigo) return;
+    if (!token()) {
+      lugar.appendChild(texto("p", "Precisa do token do Discogs: cole em Ajustes, lá embaixo."));
+      return;
+    }
+    lugar.appendChild(texto("p", "Consultando o Discogs…"));
+    var cliente = new window.OrfeuAoVivo.Cliente(token());
+    cliente.conferir(codigo).then(function (lista) {
+      desenharLacrado(codigo, window.OrfeuAoVivo.lacrado(lista), cliente);
+    }).catch(function (e) {
+      lugar.innerHTML = "";
+      lugar.appendChild(texto("p", "Consulta: " + e.message + "."));
+    });
+  }
+  function desenharLacrado(codigo, r, cliente) {
+    var lugar = $("lacrado-resultado");
+    lugar.innerHTML = "";
+    var FAIXA = {
+      oficial: ["Oficial", "oficial"],
+      pirata: ["Não oficial", "pirata"],
+      misto: ["Atenção: há edição não oficial", "pirata"],
+      nada: ["O Discogs não conhece este código", "pirata"],
+    }[r.tipo];
+    lugar.appendChild(texto("p", FAIXA[0], "lacrado-faixa " + FAIXA[1]));
+    var total = r.oficiais.length + r.piratas.length;
+    if (r.tipo === "nada") {
+      lugar.appendChild(texto("p", "Confira o número (no código de barras, só os dígitos). Disco sem " +
+        "código no Discogs não prova que é pirata, mas pede cuidado com lacrado."));
+      return;
+    }
+    var exemplo = (r.oficiais[0] || r.piratas[0]);
+    lugar.appendChild(texto("p", (exemplo.a ? exemplo.a + " – " : "") + exemplo.t + ": " +
+      (total === 1 ? "uma edição" : total + " edições") + " com " + codigo + "."));
+    if (r.tipo === "misto") {
+      lugar.appendChild(texto("p", r.lacradoSuspeito
+        ? "Todas as oficiais com esse número são antigas: lacrado e novo, é quase certamente a não oficial."
+        : "Há oficial recente e não oficial com esse número: confira pelo código de barras."));
+    } else if (r.tipo === "oficial" && r.oficiais.length > 1) {
+      lugar.appendChild(texto("p", "Reprensagens usam o mesmo código: o plástico não diz qual delas é."));
+    }
+    var lista = texto("ul", null, "lista-discos");
+    var linha = function (g, pirata) {
+      var li = texto("li");
+      var botao = texto("button");
+      botao.type = "button";
+      var titulo = texto("span", null, "titulo");
+      titulo.appendChild(texto("span", pirata ? "Não oficial" : "Oficial", pirata ? "selo-pirata" : "selo-alvo"));
+      titulo.appendChild(document.createTextNode([g.selo, g.ano || "s/ data", g.pais].filter(Boolean).join(" · ")));
+      botao.appendChild(titulo);
+      var detalhe = [g.catno, g.versoes > 1 ? g.versoes + " versões" : "", g.tem ? g.tem + " têm" : ""];
+      botao.appendChild(texto("span", detalhe.filter(Boolean).join(" · "), "tecnico"));
+      botao.addEventListener("click", function () {
+        aviso("Abrindo a ficha no Discogs…");
+        var conhecido = function (k) { return !!base.artista(null, k); };
+        cliente.disco(g.discogs, new Date().toISOString().slice(0, 10), O.chave, conhecido)
+          .then(abrir)
+          .catch(function (e) { falhaAoVivo(e); });
+      });
+      li.appendChild(botao);
+      lista.appendChild(li);
+    };
+    r.piratas.forEach(function (g) { linha(g, true); });
+    r.oficiais.slice(0, 8).forEach(function (g) { linha(g, false); });
+    lugar.appendChild(lista);
+    if (r.oficiais.length > 8) lugar.appendChild(texto("p", "E mais " + (r.oficiais.length - 8) + " oficiais.", "tecnico"));
+  }
+  $("lacrado-conferir").addEventListener("click", conferirLacrado);
+  $("lacrado-codigo").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") conferirLacrado();
+  });
+
   function falhaAoVivo(e) {
     aviso("Consulta ao vivo: " + e.message + ".");
     resultados.appendChild(itemNaoAchei());
@@ -247,6 +324,7 @@
   function abrir(disco) {
     atual = disco || { manual: true };
     $("busca").hidden = true;
+    $("lacrado").hidden = true;
     $("surpresas").hidden = true;
     $("avaliacao").hidden = false;
     $("manual").hidden = !atual.manual;
@@ -1053,6 +1131,7 @@
     atual = null;
     $("avaliacao").hidden = true;
     $("busca").hidden = false;
+    $("lacrado").hidden = false;
     mostrarSurpresas();
     q.focus();
     q.select();

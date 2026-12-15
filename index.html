@@ -44,6 +44,17 @@
       <ul id="resultados" class="lista-discos" aria-live="polite"></ul>
     </section>
 
+    <section id="lacrado">
+      <p class="secao"><span class="secao-n">Lacrado</span>Conferir a edição</p>
+      <label class="rotulo" for="lacrado-codigo">Código de barras ou nº de catálogo do plástico</label>
+      <div class="lacrado-linha">
+        <input id="lacrado-codigo" class="campo" type="search" autocomplete="off" autocapitalize="characters"
+               spellcheck="false" enterkeyhint="search" placeholder="0825646287390 ou LSP 4813">
+        <button id="lacrado-conferir" class="botao" type="button">Conferir</button>
+      </div>
+      <div id="lacrado-resultado" class="lacrado-resultado" aria-live="polite"></div>
+    </section>
+
     <section id="avaliacao" hidden>
       <div id="ficha"></div>
       <p id="conferir" class="conferir tecnico"></p>
