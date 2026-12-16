@@ -68,9 +68,18 @@
 
   function buscar() {
     resultados.innerHTML = "";
+    $("lacrado-resultado").innerHTML = "";
     mostrarSurpresas();
     var termo = O.chave(q.value);
     if (!termo || !dados) return;
+    if (pareceCodigo(q.value)) {
+      var lac = texto("li");
+      var botaoLac = texto("button", "Lacrado? Conferir se “" + q.value.trim() + "” é oficial →", "outro");
+      botaoLac.type = "button";
+      botaoLac.addEventListener("click", conferirLacrado);
+      lac.appendChild(botaoLac);
+      resultados.appendChild(lac);
+    }
     var palavras = termo.split(" ");
     var achados = indice.filter(function (item) {
       return palavras.every(function (p) { return item.palheiro.indexOf(p) >= 0; });
@@ -164,7 +173,7 @@
     var lugar = $("importar-lista");
     lugar.innerHTML = "";
     if (!token()) {
-      lugar.appendChild(texto("p", "Precisa do token do Discogs: cole em Ajustes, lá embaixo.", "nota-importar"));
+      lugar.appendChild(texto("p", "Precisa do token do Discogs: cole em Mais › Ajustes.", "nota-importar"));
       return;
     }
     $("importar-ver").hidden = true;
@@ -290,13 +299,18 @@
 
   // Lacrado: o código do plástico → oficial ou não oficial, pelas edições do Discogs (precisa
   // de sinal e do token). Tocar numa edição abre a ficha e o veredito, como na busca ao vivo.
+  // Parece código do plástico: só dígitos (código de barras) ou letras + números ("LSP 4813").
+  function pareceCodigo(texto) {
+    var t = String(texto || "").trim();
+    return /^[\d\s-]{8,}$/.test(t) || /^[A-Za-z.]{1,8}[\s.-]?\d[\d\s.-]{2,}$/.test(t);
+  }
   function conferirLacrado() {
-    var codigo = $("lacrado-codigo").value.trim();
+    var codigo = q.value.trim();
     var lugar = $("lacrado-resultado");
     lugar.innerHTML = "";
     if (!codigo) return;
     if (!token()) {
-      lugar.appendChild(texto("p", "Precisa do token do Discogs: cole em Ajustes, lá embaixo."));
+      lugar.appendChild(texto("p", "Precisa do token do Discogs: cole em Mais › Ajustes."));
       return;
     }
     lugar.appendChild(texto("p", "Consultando o Discogs…"));
@@ -360,9 +374,8 @@
     lugar.appendChild(lista);
     if (r.oficiais.length > 8) lugar.appendChild(texto("p", "E mais " + (r.oficiais.length - 8) + " oficiais.", "tecnico"));
   }
-  $("lacrado-conferir").addEventListener("click", conferirLacrado);
-  $("lacrado-codigo").addEventListener("keydown", function (e) {
-    if (e.key === "Enter") conferirLacrado();
+  q.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && token() && /^[\d\s-]{8,}$/.test(q.value.trim())) conferirLacrado();
   });
 
   function falhaAoVivo(e) {
@@ -422,7 +435,10 @@
     corpo.appendChild(texto("span", d.sp, "surpresa-razao"));
     botao.appendChild(lombada);
     botao.appendChild(corpo);
-    botao.addEventListener("click", function () { abrir(d); });
+    botao.addEventListener("click", function () {
+      if (location.hash) { history.pushState(null, "", location.pathname + location.search); mostrarAba(); }
+      abrir(d);
+    });
     return botao;
   }
 
@@ -455,9 +471,40 @@
     sortear();
   }
 
-  // Some enquanto se busca ou avalia um disco: a busca sobe para o topo.
+  // As surpresas ficam no topo de Alvos (o que procurar); o Garimpo é só a busca.
   function mostrarSurpresas() {
-    $("surpresas").hidden = !surpresas.length || !!q.value.trim() || !$("avaliacao").hidden;
+    $("surpresas").hidden = !surpresas.length;
+    desenharRecentes();
+  }
+
+  // Últimos discos abertos no Garimpo (só neste aparelho): tocar busca de novo.
+  function recentesGarimpo() {
+    try { return JSON.parse(guardado("garimpo_recentes") || "[]"); } catch (e) { return []; }
+  }
+  function lembrarGarimpo(d) {
+    if (!d || d.manual || !d.t) return;
+    var lista = recentesGarimpo().filter(function (r) { return !(r.a === d.a && r.t === d.t); });
+    lista.unshift({ a: d.a || "", t: d.t });
+    guardado("garimpo_recentes", JSON.stringify(lista.slice(0, 5)));
+  }
+  function desenharRecentes() {
+    var lugar = $("recentes-garimpo");
+    var lista = recentesGarimpo();
+    lugar.innerHTML = "";
+    lugar.hidden = !lista.length || !!q.value.trim() || !$("avaliacao").hidden;
+    if (lugar.hidden) return;
+    lugar.appendChild(texto("span", "Últimos:", "recentes-rotulo"));
+    lista.forEach(function (r) {
+      var b = texto("button", r.t, "recente");
+      b.type = "button";
+      b.setAttribute("aria-label", "Buscar de novo: " + (r.a ? r.a + " – " : "") + r.t);
+      b.addEventListener("click", function () {
+        q.value = (r.a ? r.a + " " : "") + r.t;
+        buscar();
+        q.focus();
+      });
+      lugar.appendChild(b);
+    });
   }
 
   $("sortear").addEventListener("click", sortear);
@@ -471,7 +518,6 @@
   function abrir(disco) {
     atual = disco || { manual: true };
     $("busca").hidden = true;
-    $("lacrado").hidden = true;
     $("surpresas").hidden = true;
     $("avaliacao").hidden = false;
     $("manual").hidden = !atual.manual;
@@ -518,6 +564,7 @@
     desenharAntes();
     prepararOuvi();
     prepararImportar();
+    lembrarGarimpo(atual);
     (atual.manual ? $("m-artista") : $("preco")).focus();
     avaliar();
   }
@@ -1225,10 +1272,11 @@
   // Abas: "#ouvi" mostra a sessão de escuta, "#alvos" os alvos de fora; sem nada, o garimpo.
   // Tocar em ORFEU recarrega sem o "#" e volta ao garimpo.
   function mostrarAba() {
-    var aba = { "#ouvi": "ouvi", "#alvos": "alvos" }[location.hash] || "garimpo";
+    var aba = { "#ouvi": "ouvi", "#alvos": "alvos", "#mais": "mais" }[location.hash] || "garimpo";
     document.body.classList.toggle("na-ouvi", aba === "ouvi");
     document.body.classList.toggle("na-alvos", aba === "alvos");
-    ["garimpo", "alvos", "ouvi"].forEach(function (nome) {
+    document.body.classList.toggle("na-mais", aba === "mais");
+    ["garimpo", "alvos", "ouvi", "mais"].forEach(function (nome) {
       if (nome === aba) $("aba-" + nome).setAttribute("aria-current", "page");
       else $("aba-" + nome).removeAttribute("aria-current");
     });
@@ -1279,7 +1327,6 @@
     atual = null;
     $("avaliacao").hidden = true;
     $("busca").hidden = false;
-    $("lacrado").hidden = false;
     mostrarSurpresas();
     q.focus();
     q.select();

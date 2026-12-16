@@ -301,6 +301,17 @@ body.na-ouvi main > :not(#sessao) { display: none; }
 body:not(.na-ouvi) #sessao { display: none; }
 body.na-alvos main > :not(#alvos) { display: none; }
 body:not(.na-alvos) #alvos { display: none; }
+body.na-mais main > :not(#mais) { display: none; }
+body:not(.na-mais) #mais { display: none; }
+
+/* Garimpo: só a pergunta e o campo; os últimos discos abertos embaixo. */
+.pergunta { display: block; margin: var(--e-5) 0 var(--e-3); font-family: var(--larga); font-size: 30px; font-weight: 900; font-stretch: 115%; line-height: 1.02; letter-spacing: -0.01em; }
+.dica-busca { margin: var(--e-2) 0 0; }
+.recentes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2); margin-top: var(--e-4); }
+.recentes-rotulo { font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--texto-2); }
+.recente { min-height: 44px; padding: 0 var(--e-3); border: var(--filete); background: transparent; color: var(--texto); font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
+.recente:active { background: var(--texto); color: var(--fundo); }
+#mais details { margin-top: var(--e-4); }
 #alvos .segmentos { margin-top: var(--e-3); }
 #alvos-genero { margin-top: var(--e-3); }
 #alvos [hidden] { display: none; }

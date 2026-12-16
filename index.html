@@ -27,33 +27,17 @@
   </header>
 
   <main>
-    <section id="surpresas" hidden>
-      <p class="secao"><span class="secao-n">00</span>Procure hoje</p>
-      <p id="surpresas-sobre" class="tecnico"></p>
-      <div id="sorteadas" aria-live="polite"></div>
-      <button id="sortear" class="botao botao-principal" type="button">Sortear outras três</button>
-      <button id="ver-surpresas" class="botao" type="button" aria-expanded="false"
-              aria-controls="todas-surpresas">Ver todas</button>
-      <ul id="todas-surpresas" class="lista-discos" hidden></ul>
-    </section>
-
     <section id="busca">
-      <label for="q" class="secao"><span class="secao-n">01</span>Disco na mão</label>
+      <label for="q" class="pergunta">Que disco você tem na mão?</label>
       <input id="q" class="campo" type="search" autocomplete="off" autocapitalize="off"
-             spellcheck="false" placeholder="artista, título ou nº do selo">
+             spellcheck="false" enterkeyhint="search"
+             placeholder="artista, título, nº do selo ou código de barras">
+      <p class="tecnico dica-busca">Código de barras ou nº de catálogo do plástico: confere se é oficial.</p>
+      <div id="recentes-garimpo" class="recentes" hidden></div>
+      <div id="lacrado-resultado" class="lacrado-resultado" aria-live="polite"></div>
       <ul id="resultados" class="lista-discos" aria-live="polite"></ul>
     </section>
 
-    <section id="lacrado">
-      <p class="secao"><span class="secao-n">Lacrado</span>Conferir a edição</p>
-      <label class="rotulo" for="lacrado-codigo">Código de barras ou nº de catálogo do plástico</label>
-      <div class="lacrado-linha">
-        <input id="lacrado-codigo" class="campo" type="search" autocomplete="off" autocapitalize="characters"
-               spellcheck="false" enterkeyhint="search" placeholder="0825646287390 ou LSP 4813">
-        <button id="lacrado-conferir" class="botao" type="button">Conferir</button>
-      </div>
-      <div id="lacrado-resultado" class="lacrado-resultado" aria-live="polite"></div>
-    </section>
 
     <section id="avaliacao" hidden>
       <div id="ficha"></div>
@@ -142,6 +126,15 @@
     </section>
 
     <section id="alvos">
+      <div id="surpresas" hidden>
+        <p class="secao"><span class="secao-n">Hoje</span>Procure hoje</p>
+        <p id="surpresas-sobre" class="tecnico"></p>
+        <div id="sorteadas" aria-live="polite"></div>
+        <button id="sortear" class="botao botao-principal" type="button">Sortear outras três</button>
+        <button id="ver-surpresas" class="botao" type="button" aria-expanded="false"
+                aria-controls="todas-surpresas">Ver todas</button>
+        <ul id="todas-surpresas" class="lista-discos" hidden></ul>
+      </div>
       <p class="secao"><span class="secao-n">Alvos</span>O que eu quero achar</p>
       <p class="tecnico">Prensagens brasileiras que eu ainda não tenho. Preço: o menor anúncio do Discogs (a cópia VG+ costuma custar mais). Tocar abre o disco.</p>
       <fieldset class="segmentos">
@@ -180,8 +173,10 @@
         sinal, a sessão fica guardada aqui.</p>
     </section>
 
+    <section id="mais">
+      <p class="secao"><span class="secao-n">Mais</span>Ferramentas e ajustes</p>
     <details id="checklist">
-      <summary><span class="secao-n">04</span>Checklist de inspeção</summary>
+      <summary>Checklist de inspeção</summary>
       <ol>
         <li><strong>Superfície contra a luz.</strong> Risco que a unha sente pula; marca fina e
           brilhosa costuma ser só visual.</li>
@@ -199,14 +194,14 @@
     </details>
 
     <details id="compras-aparelho">
-      <summary><span class="secao-n">05</span>Compras deste aparelho <span id="compras-n" class="contador"></span></summary>
+      <summary>Compras deste aparelho <span id="compras-n" class="contador"></span></summary>
       <p class="tecnico">Cada compra abre o cadastro no GitHub. Sem sinal, ela fica aqui até você
         mandar.</p>
       <ul id="compras"></ul>
     </details>
 
     <details id="ajustes">
-      <summary><span class="secao-n">06</span>Ajustes deste aparelho</summary>
+      <summary>Ajustes deste aparelho</summary>
       <label class="rotulo" for="orcamento">Saldo do mês para discos (R$, fica só aqui)</label>
       <input id="orcamento" class="campo" type="number" inputmode="decimal" min="0" step="1"
              placeholder="sem limite">
@@ -216,12 +211,14 @@
       <p class="tecnico">Gere em discogs.com › Settings › Developers. Sem token, a busca usa só a
         base offline.</p>
     </details>
+    </section>
   </main>
 
   <nav class="abas" aria-label="Seções">
     <a id="aba-garimpo" class="aba" href="#" aria-current="page"><svg class="aba-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span>Garimpo</span></a>
     <a id="aba-alvos" class="aba" href="#alvos"><svg class="aba-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg><span>Alvos</span></a>
     <a id="aba-ouvi" class="aba" href="#ouvi"><svg class="aba-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7"/><rect x="16.5" y="14" width="4.5" height="7"/></svg><span>Ouvi<span id="sessao-n" class="contador"></span></span></a>
+    <a id="aba-mais" class="aba" href="#mais"><svg class="aba-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Mais</span></a>
   </nav>
 
   <script src="orfeu.js"></script>
