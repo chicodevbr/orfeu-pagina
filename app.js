@@ -34,9 +34,12 @@
   function juntarDesejos(d) {
     var ja = {};
     d.discos.forEach(function (x) { if (x.discogs) ja[x.discogs] = true; });
-    (d.desejos || []).forEach(function (w) {
+    var listas = [d.desejos || []];
+    (d.alvos_curados || []).forEach(function (c) { listas.push(c.itens); });
+    [].concat.apply([], listas).forEach(function (w) {
       w.ed.forEach(function (e) {
         if (ja[e.discogs]) return;
+        ja[e.discogs] = true;
         d.discos.push({ a: w.a, t: w.t, ka: w.ka, kt: w.kt, ano: e.ano, selo: e.selo, catno: e.catno,
           ref: e.ref, nv: e.nv, tem: e.tem, discogs: e.discogs, origem: "desejo" });
       });
@@ -1194,6 +1197,9 @@
     dados.discos.forEach(function (d) { if (d.discogs) discoPorDiscogs[d.discogs] = d; });
     var todos = [].concat(a.amo || [], a.surpresa || [], a.sonho || []);
     (dados.desejos || []).forEach(function (w) { w.ed.forEach(function (e) { todos.push(e.discogs); }); });
+    (dados.alvos_curados || []).forEach(function (c) {
+      c.itens.forEach(function (w) { w.ed.forEach(function (e) { todos.push(e.discogs); }); });
+    });
     Object.keys(a.genero || {}).forEach(function (g) { todos = todos.concat(a.genero[g]); });
     todos.forEach(function (id) { alvoIds[id] = true; });
     var sel = $("alvos-genero");
@@ -1212,7 +1218,8 @@
     amo: "Escolha do Orfeu: álbuns que eu amo, até R$ 150, dos que eu mais ouço.",
     surpresa: "Escolha do Orfeu: discos que eu não ouvi, bem avaliados no Discogs, um por artista.",
     genero: "Escolha do Orfeu: os mais baratos do gênero, até dois por artista.",
-    sonho: "Escolha do Orfeu: álbuns que eu amo, mais caros (acima de R$ 150): esperar a cópia certa pelo preço certo."
+    sonho: "Escolha do Orfeu: álbuns que eu amo, mais caros (acima de R$ 150): esperar a cópia certa pelo preço certo.",
+    anos80: "Os 100 melhores discos dos anos 80 (Rolling Stone, 1989) que saíram em LP no Brasil na época, na ordem da lista."
   };
   function desenharAlvos() {
     var a = dados.alvos || {};
@@ -1224,8 +1231,9 @@
     var lista = $("alvos-lista");
     lista.innerHTML = "";
     var n = 0;
-    if (grupo === "desejos") {
-      (dados.desejos || []).forEach(function (w) {
+    var curada = (dados.alvos_curados || []).filter(function (c) { return c.alvo === grupo; })[0];
+    if (grupo === "desejos" || curada) {
+      (curada ? curada.itens : dados.desejos || []).forEach(function (w) {
         if (base.posse(w.ka, w.kt, null, []).tenho) return;
         lista.appendChild(itemDesejo(w));
         n++;
@@ -1238,7 +1246,7 @@
       n++;
     });
     $("alvos-sobre").textContent = SOBRE_ALVOS[grupo] + " " + n + (n === 1 ? " disco." : " discos.") +
-      (a.gerado_em ? " Lista de " + a.gerado_em.split("-").reverse().join(".") + "." : "");
+      (a.gerado_em && !curada && grupo !== "desejos" ? " Lista de " + a.gerado_em.split("-").reverse().join(".") + "." : "");
   }
 
   // Um desejo: a capa (toque abre a grande) e cada prensagem brasileira, que abre o disco.
