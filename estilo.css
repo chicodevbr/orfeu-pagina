@@ -307,10 +307,23 @@ body:not(.na-mais) #mais { display: none; }
 /* Garimpo: só a pergunta e o campo; os últimos discos abertos embaixo. */
 .pergunta { display: block; margin: var(--e-5) 0 var(--e-3); font-family: var(--larga); font-size: 30px; font-weight: 900; font-stretch: 115%; line-height: 1.02; letter-spacing: -0.01em; }
 .dica-busca { margin: var(--e-2) 0 0; }
-.recentes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2); margin-top: var(--e-4); }
-.recentes-rotulo { font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--texto-2); }
-.recente { min-height: 44px; padding: 0 var(--e-3); border: var(--filete); background: transparent; color: var(--texto); font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
-.recente:active { background: var(--texto); color: var(--fundo); }
+.recentes { margin-top: var(--e-5); }
+.recentes-rotulo { margin: 0 0 var(--e-2); font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--texto-2); }
+.recentes-capas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e-3); }
+.recente { display: flex; flex-direction: column; gap: var(--e-1); padding: 0; border: 0; background: transparent; color: var(--texto); text-align: left; cursor: pointer; }
+.recente-capa { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1; border: var(--filete); background: var(--superficie); font-family: var(--larga); font-size: 28px; font-weight: 900; font-stretch: 115%; overflow: hidden; }
+.recente-capa img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.recente-titulo { font-size: 13px; font-weight: 700; line-height: 1.2; }
+.recente:active .recente-capa { outline: 3px solid var(--texto); }
+/* "Procure hoje": o bloco rosa (letra em tinta), uma surpresa só. */
+.hoje { margin-top: var(--e-5); background: var(--acento); color: var(--acento-texto); }
+.hoje-disco { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: var(--e-4) var(--e-4) var(--e-2); border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.hoje-rotulo, .hoje-mais { font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.hoje-linha { display: flex; justify-content: space-between; align-items: baseline; gap: var(--e-3); }
+.hoje-titulo { font-size: 22px; font-weight: 900; font-stretch: 110%; line-height: 1.05; }
+.hoje-preco { font-size: 26px; font-weight: 900; white-space: nowrap; }
+.hoje-detalhe { font-size: 14px; }
+.hoje-mais { display: flex; align-items: center; min-height: 44px; padding: 0 var(--e-4); color: inherit; text-decoration: none; }
 #mais details { margin-top: var(--e-4); }
 #alvos .segmentos { margin-top: var(--e-3); }
 #alvos-genero { margin-top: var(--e-3); }

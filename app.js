@@ -407,52 +407,12 @@
     return li;
   }
 
-  // "Procure hoje": três surpresas sorteadas (discos bons, baratos e pouco procurados da minha
-  // órbita que eu ainda não ouvi), outras três a cada toque; e a lista de todas, pelo preço.
+  // "Procure hoje": uma surpresa sorteada (disco bom, barato e pouco procurado da minha órbita que
+  // eu ainda não ouvi), no bloco rosa do Garimpo. A lista inteira é a de Surpresa, em Alvos.
   var surpresas = [];
-  var sorteadas = [];
 
   function nota(d) {
     return "Nota " + String(d.nota.toFixed(1)).replace(".", ",") + " · " + d.vt + " votos no Discogs";
-  }
-
-  function cartaoSurpresa(d) {
-    var botao = texto("button", null, "cartao cartao-botao");
-    botao.type = "button";
-    var lombada = texto("span", [d.selo, d.catno].filter(Boolean).join(" · ") || "ORFEU", "lombada");
-    lombada.setAttribute("aria-hidden", "true");
-    var corpo = texto("span", null, "cartao-corpo");
-    corpo.appendChild(texto("span", d.t, "surpresa-titulo"));
-    corpo.appendChild(texto("span", d.a + (d.ano ? " · " + d.ano : ""), "artista"));
-    var preco = texto("span", null, "surpresa-preco");
-    preco.appendChild(texto("strong", O.reais(d.ref)));
-    var quantos = texto("span", null, "tecnico");
-    quantos.appendChild(texto("span", "a partir de"));
-    quantos.appendChild(texto("span", d.nv + " à venda"));
-    preco.appendChild(quantos);
-    corpo.appendChild(preco);
-    corpo.appendChild(texto("span", nota(d), "tecnico"));
-    corpo.appendChild(texto("span", d.sp, "surpresa-razao"));
-    botao.appendChild(lombada);
-    botao.appendChild(corpo);
-    botao.addEventListener("click", function () {
-      if (location.hash) { history.pushState(null, "", location.pathname + location.search); mostrarAba(); }
-      abrir(d);
-    });
-    return botao;
-  }
-
-  function sortear() {
-    // Sem repetir as que estão na tela, enquanto houver outras.
-    var fora = surpresas.filter(function (d) { return sorteadas.indexOf(d) < 0; });
-    var urna = fora.length >= 3 ? fora : surpresas.slice();
-    sorteadas = [];
-    while (sorteadas.length < 3 && urna.length) {
-      sorteadas.push(urna.splice(Math.floor(Math.random() * urna.length), 1)[0]);
-    }
-    var lugar = $("sorteadas");
-    lugar.innerHTML = "";
-    sorteadas.forEach(function (d) { lugar.appendChild(cartaoSurpresa(d)); });
   }
 
   function prepararSurpresas() {
@@ -460,65 +420,123 @@
       return d.sp && d.ref && !base.posse(d.ka, d.kt, d.discogs, d.pr).tenho;
     });
     mostrarSurpresas();
-    if (!surpresas.length) return;
-    $("surpresas-sobre").textContent = "3 sorteadas entre " + surpresas.length +
-      " surpresas: bons, baratos e pouco procurados";
-    $("ver-surpresas").textContent = "Ver as " + surpresas.length + " →";
-    var todas = $("todas-surpresas");
-    todas.innerHTML = "";
-    surpresas.slice().sort(function (a, b) { return a.ref - b.ref || b.nota - a.nota; })
-      .forEach(function (d) { todas.appendChild(itemDisco(d)); });
-    sortear();
   }
 
-  // As surpresas ficam no topo de Alvos (o que procurar); o Garimpo é só a busca.
+  // O Garimpo sem busca: os últimos discos e o "Procure hoje".
   function mostrarSurpresas() {
-    $("surpresas").hidden = !surpresas.length;
     desenharRecentes();
   }
 
-  // Últimos discos abertos no Garimpo (só neste aparelho): tocar busca de novo.
+  // Últimos discos abertos no Garimpo (só neste aparelho), com a capa: tocar abre de novo. A capa
+  // vem da lista de desejos ou, com sinal e token, do Discogs (guardada no aparelho).
   function recentesGarimpo() {
     try { return JSON.parse(guardado("garimpo_recentes") || "[]"); } catch (e) { return []; }
   }
+  function capaConhecida(id) {
+    var achada = "";
+    (dados && dados.desejos || []).forEach(function (w) {
+      w.ed.forEach(function (e) { if (!achada && e.discogs === id && e.capa) achada = e.capa; });
+    });
+    return achada;
+  }
   function lembrarGarimpo(d) {
     if (!d || d.manual || !d.t) return;
-    var lista = recentesGarimpo().filter(function (r) { return !(r.a === d.a && r.t === d.t); });
-    lista.unshift({ a: d.a || "", t: d.t });
-    guardado("garimpo_recentes", JSON.stringify(lista.slice(0, 5)));
+    var antigo = recentesGarimpo();
+    var mesmo = antigo.filter(function (r) { return r.a === d.a && r.t === d.t; })[0] || {};
+    var lista = antigo.filter(function (r) { return !(r.a === d.a && r.t === d.t); });
+    lista.unshift({ a: d.a || "", t: d.t, d: d.discogs || null,
+      capa: mesmo.capa || (d.discogs ? capaConhecida(d.discogs) : "") });
+    guardado("garimpo_recentes", JSON.stringify(lista.slice(0, 6)));
+  }
+  function buscarCapas(lista) {
+    if (!token()) return;
+    var faltam = lista.filter(function (r) { return r.d && !r.capa && !r.semCapa; });
+    if (!faltam.length) return;
+    var cliente = new window.OrfeuAoVivo.Cliente(token());
+    Promise.all(faltam.map(function (r) {
+      return cliente.json("/releases/" + r.d).then(function (f) {
+        r.capa = f.thumb || "";
+        if (!r.capa) r.semCapa = true;
+      }).catch(function () { r.semCapa = true; });
+    })).then(function () {
+      var todas = recentesGarimpo().map(function (x) {
+        var nova = faltam.filter(function (r) { return r.a === x.a && r.t === x.t; })[0];
+        return nova || x;
+      });
+      guardado("garimpo_recentes", JSON.stringify(todas));
+      desenharRecentes();
+    });
+  }
+  function iniciais(t) {
+    return String(t || "").split(/\s+/).filter(Boolean).slice(0, 2)
+      .map(function (p) { return p[0]; }).join("").toUpperCase();
   }
   function desenharRecentes() {
     var lugar = $("recentes-garimpo");
-    var lista = recentesGarimpo();
+    var lista = recentesGarimpo().slice(0, 3);
     lugar.innerHTML = "";
-    lugar.hidden = !lista.length || !!q.value.trim() || !$("avaliacao").hidden;
+    var livre = !q.value.trim() && $("avaliacao").hidden;
+    lugar.hidden = !lista.length || !livre;
+    desenharHoje(livre);
     if (lugar.hidden) return;
-    lugar.appendChild(texto("span", "Últimos:", "recentes-rotulo"));
+    lugar.appendChild(texto("p", "Últimos", "recentes-rotulo"));
+    var linha = texto("div", null, "recentes-capas");
     lista.forEach(function (r) {
-      var b = texto("button", r.t, "recente");
+      var b = texto("button", null, "recente");
       b.type = "button";
-      b.setAttribute("aria-label", "Buscar de novo: " + (r.a ? r.a + " – " : "") + r.t);
+      b.setAttribute("aria-label", "Abrir de novo: " + (r.a ? r.a + " – " : "") + r.t);
+      var capa = texto("span", null, "recente-capa");
+      if (r.capa) {
+        var img = document.createElement("img");
+        img.src = r.capa;
+        img.alt = "";
+        img.loading = "lazy";
+        capa.appendChild(img);
+      } else {
+        capa.textContent = iniciais(r.t);
+      }
+      b.appendChild(capa);
+      b.appendChild(texto("span", r.t, "recente-titulo"));
       b.addEventListener("click", function () {
+        var disco = r.d && catalogoPorId[r.d];
+        if (disco) { abrir(disco); return; }
         q.value = (r.a ? r.a + " " : "") + r.t;
         buscar();
         q.focus();
       });
-      lugar.appendChild(b);
+      linha.appendChild(b);
     });
+    lugar.appendChild(linha);
+    buscarCapas(lista);
   }
 
-  $("sortear").addEventListener("click", sortear);
-  $("ver-surpresas").addEventListener("click", function () {
-    var todas = $("todas-surpresas");
-    todas.hidden = !todas.hidden;
-    this.setAttribute("aria-expanded", String(!todas.hidden));
-    this.textContent = todas.hidden ? "Ver as " + surpresas.length + " →" : "Esconder a lista";
+  // "Procure hoje" no Garimpo: uma surpresa sorteada, em rosa; o resto fica em Alvos.
+  var hoje = null;
+  function desenharHoje(livre) {
+    var lugar = $("hoje");
+    lugar.hidden = !livre || !surpresas.length;
+    if (lugar.hidden) return;
+    if (!hoje || surpresas.indexOf(hoje) < 0) hoje = surpresas[Math.floor(Math.random() * surpresas.length)];
+    var d = hoje;
+    $("hoje-rotulo").textContent = "Procure hoje · surpresa do Orfeu";
+    $("hoje-titulo").textContent = d.t;
+    $("hoje-preco").textContent = d.ref ? O.reais(d.ref).replace(",00", "") : "";
+    $("hoje-detalhe").textContent = [d.a, d.ano, d.selo].filter(Boolean).join(" · ");
+  }
+  $("hoje-disco").addEventListener("click", function () { if (hoje) abrir(hoje); });
+
+  // "Ver mais em Alvos" abre Alvos já em Surpresa.
+  $("hoje-mais").addEventListener("click", function () {
+    var radio = document.querySelector('input[name="alvos-grupo"][value="surpresa"]');
+    if (radio && !radio.checked) {
+      radio.checked = true;
+      radio.dispatchEvent(new Event("change", { bubbles: true }));
+    }
   });
 
   function abrir(disco) {
     atual = disco || { manual: true };
     $("busca").hidden = true;
-    $("surpresas").hidden = true;
     $("avaliacao").hidden = false;
     $("manual").hidden = !atual.manual;
     var ficha = $("ficha");

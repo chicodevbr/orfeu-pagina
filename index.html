@@ -34,6 +34,14 @@
              placeholder="artista, título, nº do selo ou código de barras">
       <p class="tecnico dica-busca">Código de barras ou nº de catálogo do plástico: confere se é oficial.</p>
       <div id="recentes-garimpo" class="recentes" hidden></div>
+      <div id="hoje" class="hoje" hidden>
+        <button id="hoje-disco" class="hoje-disco" type="button">
+          <span id="hoje-rotulo" class="hoje-rotulo"></span>
+          <span class="hoje-linha"><span id="hoje-titulo" class="hoje-titulo"></span><span id="hoje-preco" class="hoje-preco"></span></span>
+          <span id="hoje-detalhe" class="hoje-detalhe"></span>
+        </button>
+        <a id="hoje-mais" class="hoje-mais" href="#alvos">Ver mais em Alvos →</a>
+      </div>
       <div id="lacrado-resultado" class="lacrado-resultado" aria-live="polite"></div>
       <ul id="resultados" class="lista-discos" aria-live="polite"></ul>
     </section>
@@ -126,15 +134,6 @@
     </section>
 
     <section id="alvos">
-      <div id="surpresas" hidden>
-        <p class="secao"><span class="secao-n">Hoje</span>Procure hoje</p>
-        <p id="surpresas-sobre" class="tecnico"></p>
-        <div id="sorteadas" aria-live="polite"></div>
-        <button id="sortear" class="botao botao-principal" type="button">Sortear outras três</button>
-        <button id="ver-surpresas" class="botao" type="button" aria-expanded="false"
-                aria-controls="todas-surpresas">Ver todas</button>
-        <ul id="todas-surpresas" class="lista-discos" hidden></ul>
-      </div>
       <p class="secao"><span class="secao-n">Alvos</span>O que eu quero achar</p>
       <p class="tecnico">Prensagens brasileiras que eu ainda não tenho. Preço: o menor anúncio do Discogs (a cópia VG+ costuma custar mais). Tocar abre o disco.</p>
       <fieldset class="segmentos">
