@@ -51,6 +51,8 @@
       .then(function (r) { return r.json(); })
       .then(function (d) {
         dados = d;
+        // Sem desconto do pix no config (o preço digitado já é o pago), a chave "Pix −5%" some.
+        $("pix").parentNode.hidden = !Number(d.config.desconto_pix);
         juntarDesejos(d);
         base = new O.Base(d);
         indice = d.discos.map(function (disco) {
