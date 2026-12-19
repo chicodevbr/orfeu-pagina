@@ -45,6 +45,8 @@
     this.curadas = dados.curadas || [];
     this.colecao = new Set(dados.colecao || []);
     this.colecaoEdicoes = dados.colecao_edicoes || {};
+    // Cópia boa à venda no Brasil por edição do Discogs: {id: [preço, data, "visto"|"loja"]}.
+    this.precosBons = dados.precos_bons || {};
   }
   Base.prototype.artista = function (nome, k) {
     return this.artistas[k !== undefined ? k : chave(nome, true)] || null;
@@ -159,6 +161,36 @@
 
   function custoEmCasa(referencia, config) {
     return arred(referencia + Number(config.frete.brasil));
+  }
+
+  // Cópia boa no Brasil estimada pelo menor anúncio do Discogs: k × piso^b (config.preco_estimado).
+  function precoEstimado(piso, config) {
+    var regra = config.preco_estimado;
+    if (!regra) return piso;
+    return arred(Number(regra.k) * Math.pow(piso, Number(regra.b)));
+  }
+
+  var FONTES_BOM = { visto: "vista à venda", loja: "VG+ em loja brasileira do Discogs" };
+
+  // A referência do teto (espelho de `mercado` em razoes.py): a cópia boa vista ou de loja BR;
+  // senão, a estimada pelo menor anúncio, que não vale quando é piso suspeito.
+  function mercado(disco, config) {
+    var frete = reais(Number(config.frete.brasil));
+    if (disco.bom) {
+      var fonte = FONTES_BOM[disco.bom_fonte] || FONTES_BOM.visto;
+      return {
+        valor: disco.bom, em_casa: custoEmCasa(disco.bom, config), estimado: false,
+        texto: "cópia boa no Brasil " + reais(disco.bom) + " (" + fonte +
+          (disco.bom_data ? ", " + disco.bom_data : "") + ") + frete ~" + frete,
+      };
+    }
+    if (!disco.ref || pisoSuspeito(disco.ref, disco.nv, config)) return null;
+    var valor = precoEstimado(disco.ref, config);
+    return {
+      valor: valor, em_casa: custoEmCasa(valor, config), estimado: true,
+      texto: "cópia boa no Brasil estimada em ~" + reais(valor) + " pelo menor anúncio do Discogs, " +
+        reais(disco.ref) + (disco.ref_data ? " (" + disco.ref_data + ")" : "") + ", + frete ~" + frete,
+    };
   }
 
   function provavelExterior(referencia, config) {
@@ -283,12 +315,11 @@
     if (disco.preco <= aposta) {
       r.push(razao("aposta barata", "fraca", reais(disco.preco) + " ≤ aposta de " + reais(aposta), "config.yaml"));
     }
-    var emCasa = disco.ref ? custoEmCasa(disco.ref, config) : null;
-    if (emCasa && disco.preco <= emCasa * config.abaixo_do_mercado) {
+    var m = mercado(disco, config);
+    if (m && disco.preco <= m.em_casa * config.abaixo_do_mercado) {
       r.push(razao("abaixo do mercado", "forte",
-        reais(disco.preco) + " contra " + reais(emCasa) + " em casa (menor anúncio " + reais(disco.ref) +
-          " + frete)" + (disco.ref_data ? ", " + disco.ref_data : ""),
-        "Discogs (menor anúncio) e frete do config.yaml"));
+        reais(disco.preco) + " contra " + reais(m.em_casa) + " em casa (" + m.texto + ")",
+        m.estimado ? "estimativa pelo Discogs (config.yaml)" : "preço de cópia boa no Brasil"));
     }
     return r;
   }
@@ -310,10 +341,11 @@
   }
 
   function calcularTeto(disco, razoes, config) {
-    if (!disco.ref) return null;
+    var m = mercado(disco, config);
+    if (!m) return null;
     var regra = config.teto;
     var estado = regra.estado[disco.estado || regra.estado_padrao] || 1.0;
-    var teto = custoEmCasa(disco.ref, config) * estado * fatorRazoes(razoes, config);
+    var teto = m.em_casa * estado * fatorRazoes(razoes, config);
     if (regra.maximo) teto = Math.min(teto, Number(regra.maximo));
     if (config.orcamento_mes) teto = Math.min(teto, Number(config.orcamento_mes));
     return arred(teto);
@@ -329,6 +361,8 @@
    *         promo, ano_edicao, ano_obra, ja_tenho, homonimo, discogs, pr, ka, kt}
    */
   function avaliar(disco, base, config) {
+    var bom = disco.discogs && !disco.bom ? base.precosBons[disco.discogs] : null;
+    if (bom) disco = Object.assign({}, disco, { bom: bom[0], bom_data: bom[1], bom_fonte: bom[2] });
     var piso = disco.ref;
     var suspeito = pisoSuspeito(piso, disco.nv, config);
     if (suspeito) disco = Object.assign({}, disco, { ref: null, ref_data: "" });
@@ -343,18 +377,17 @@
     if (disco.ano_edicao && disco.ano_obra && disco.ano_edicao - disco.ano_obra >= 10) {
       avisos.push("reedição de " + disco.ano_edicao + " (obra de " + disco.ano_obra + ")");
     }
-    if (suspeito) {
-      avisos.push(textoPisoSuspeito(piso, disco.nv));
-    } else if (!disco.ref) {
+    var m = mercado(disco, config);
+    if (suspeito && piso) avisos.push(textoPisoSuspeito(piso, disco.nv));
+    if (m) {
+      emCasa = m.em_casa;
+      avisos.push("em casa: ~" + reais(emCasa) + " (" + m.texto + ")");
+    } else if (!suspeito) {
       avisos.push("sem preço de referência no Discogs");
-    } else {
-      emCasa = custoEmCasa(disco.ref, config);
-      avisos.push("em casa: ~" + reais(emCasa) + " (menor anúncio " + reais(disco.ref) + " + frete ~" +
-        reais(config.frete.brasil) + ")");
-      if (provavelExterior(disco.ref, config)) {
-        avisos.push("o menor anúncio parece de fora (centavos quebrados): trazer de lá sairia ~" +
-          reais(custoDoExterior(disco.ref, config)) + ", e no Brasil pode custar mais que a referência");
-      }
+    }
+    if (m && m.estimado && disco.ref && provavelExterior(disco.ref, config)) {
+      avisos.push("o menor anúncio parece de fora (centavos quebrados): trazer de lá sairia ~" +
+        reais(custoDoExterior(disco.ref, config)) + ", e no Brasil pode custar mais que a referência");
     }
     if (disco.promo) avisos.push("cópia promocional: pode valer mais que a referência do Discogs");
     var alerta = regravacao(disco, base);
@@ -380,7 +413,8 @@
       return v("Pega", reais(disco.preco) + " ≤ teto de " + reais(teto));
     }
     var fracao = config.teto.oportunidade;
-    if (forte && disco.ref && fracao && disco.preco <= emCasa * fracao) {
+    // Só com preço de cópia boa visto: a estimativa (±40%) não justifica passar do teto.
+    if (forte && m && !m.estimado && fracao && disco.preco <= emCasa * fracao) {
       return v("Pega", "oportunidade única: " + reais(disco.preco) + " contra ~" + reais(emCasa) +
         " em casa (acima do teto de " + reais(teto) + ", mas menos da metade do mercado)");
     }
@@ -402,6 +436,8 @@
     limiteAposta: limiteAposta,
     calcularTeto: calcularTeto,
     custoEmCasa: custoEmCasa,
+    mercado: mercado,
+    precoEstimado: precoEstimado,
     custoDoExterior: custoDoExterior,
     contaDoExterior: contaDoExterior,
     provavelExterior: provavelExterior,

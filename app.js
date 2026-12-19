@@ -388,6 +388,14 @@
     resultados.appendChild(itemNaoAchei());
   }
 
+  // Cópia boa à venda no Brasil (vista por mim ou VG+ de loja BR), com o mês em que foi vista.
+  function textoCopiaBoa(discogs) {
+    var bom = discogs && dados.precos_bons ? dados.precos_bons[discogs] : null;
+    if (!bom) return "";
+    var mes = bom[1] ? " em " + bom[1].slice(5, 7) + "/" + bom[1].slice(0, 4) : "";
+    return " · cópia boa no Brasil " + O.reais(bom[0]) + mes;
+  }
+
   // Uma linha da lista de discos (busca, todas as surpresas): abre a ficha.
   function itemDisco(d, semSelo) {
     var li = texto("li");
@@ -396,6 +404,7 @@
     botao.appendChild(texto("span", d.a + " – " + d.t, "titulo"));
     var detalhe = [d.ano, d.selo, d.catno].filter(Boolean).join(" · ");
     if (d.ref && !O.pisoSuspeito(d.ref, d.nv, dados.config)) detalhe += " · a partir de " + O.reais(d.ref);
+    detalhe += textoCopiaBoa(d.discogs);
     if (d.sp) detalhe += " · surpresa";
     var posse = base.posse(d.ka, d.kt, d.discogs, d.pr);
     if (posse.tenho) detalhe += " · já tenho";
@@ -1280,6 +1289,7 @@
       botao.type = "button";
       var detalhe = [e.ano, e.selo, e.catno].filter(Boolean).join(" · ");
       detalhe += e.ref ? " · a partir de " + O.reais(e.ref) + " (" + e.nv + " à venda)" : " · nenhum à venda";
+      detalhe += textoCopiaBoa(e.discogs);
       botao.appendChild(texto("span", detalhe, "tecnico"));
       botao.addEventListener("click", function () {
         var d = discoPorDiscogs[e.discogs] || {
