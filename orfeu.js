@@ -45,7 +45,7 @@
     this.curadas = dados.curadas || [];
     this.colecao = new Set(dados.colecao || []);
     this.colecaoEdicoes = dados.colecao_edicoes || {};
-    // Cópia boa à venda no Brasil por edição do Discogs: {id: [preço, data, "visto"|"loja"]}.
+    // Cópia boa à venda por edição do Discogs: {id: [preço, data, "visto"|"fora"|"loja"]}.
     this.precosBons = dados.precos_bons || {};
   }
   Base.prototype.artista = function (nome, k) {
@@ -170,7 +170,9 @@
     return arred(Number(regra.k) * Math.pow(piso, Number(regra.b)));
   }
 
-  var FONTES_BOM = { visto: "vista à venda", loja: "VG+ em loja brasileira do Discogs" };
+  var FONTES_BOM = {
+    visto: "vista à venda", loja: "VG+ em loja brasileira do Discogs", fora: "vista à venda fora do Brasil",
+  };
 
   // A referência do teto (espelho de `mercado` em razoes.py): a cópia boa vista ou de loja BR;
   // senão, a estimada pelo menor anúncio, que não vale quando é piso suspeito.
@@ -178,6 +180,14 @@
     var frete = reais(Number(config.frete.brasil));
     if (disco.bom) {
       var fonte = FONTES_BOM[disco.bom_fonte] || FONTES_BOM.visto;
+      var data = disco.bom_data ? ", " + disco.bom_data : "";
+      if (disco.bom_fonte === "fora") {
+        // Já é o custo chegando em casa: envio e impostos estimados por mim.
+        return {
+          valor: disco.bom, em_casa: disco.bom, estimado: false,
+          texto: "cópia boa importada ~" + reais(disco.bom) + " já com envio e impostos (" + fonte + data + ")",
+        };
+      }
       return {
         valor: disco.bom, em_casa: custoEmCasa(disco.bom, config), estimado: false,
         texto: "cópia boa no Brasil " + reais(disco.bom) + " (" + fonte +

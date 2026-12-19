@@ -393,6 +393,7 @@
     var bom = discogs && dados.precos_bons ? dados.precos_bons[discogs] : null;
     if (!bom) return "";
     var mes = bom[1] ? " em " + bom[1].slice(5, 7) + "/" + bom[1].slice(0, 4) : "";
+    if (bom[2] === "fora") return " · importada ~" + O.reais(bom[0]) + " com envio e impostos" + mes;
     return " · cópia boa no Brasil " + O.reais(bom[0]) + mes;
   }
 
