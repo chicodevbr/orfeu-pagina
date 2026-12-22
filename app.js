@@ -1219,6 +1219,12 @@
     Object.keys(a.genero || {}).forEach(function (g) {
       var op = texto("option", g); op.value = g; sel.appendChild(op);
     });
+    // As listas curadas (como os 100 dos anos 80) entram no fim do seletor de gênero.
+    (dados.alvos_curados || []).forEach(function (c) {
+      var op = texto("option", c.nome.replace(/^os /, "") + " · " + c.curta);
+      op.value = "curada:" + c.alvo;
+      sel.appendChild(op);
+    });
     document.querySelectorAll('input[name="alvos-grupo"]').forEach(function (r) {
       r.addEventListener("change", desenharAlvos);
     });
@@ -1226,11 +1232,9 @@
     desenharAlvos();
   }
   var SOBRE_ALVOS = {
-    desejos: "Minha lista: os que eu escolhi. Toque na capa para vê-la grande; na edição, para abrir o disco.",
-    amo: "Escolha do Orfeu: álbuns que eu amo, até R$ 150, dos que eu mais ouço.",
+    desejos: "Minha lista e, depois dela, os álbuns que eu amo escolhidos pelo Orfeu (os acima de R$ 150 dizem \"de olho\": esperar a cópia certa pelo preço certo). Toque na capa para vê-la grande; na edição, para abrir o disco.",
     surpresa: "Escolha do Orfeu: discos que eu não ouvi, bem avaliados no Discogs, um por artista.",
     genero: "Escolha do Orfeu: os mais baratos do gênero, até dois por artista.",
-    sonho: "Escolha do Orfeu: álbuns que eu amo, mais caros (acima de R$ 150): esperar a cópia certa pelo preço certo.",
     anos80: "Os 100 melhores discos dos anos 80 (Rolling Stone, 1989) que saíram em LP no Brasil na época, na ordem da lista."
   };
   function desenharAlvos() {
@@ -1239,11 +1243,13 @@
     var genero = grupo === "genero";
     $("alvos-genero").hidden = !genero;
     $("alvos-genero-rotulo").hidden = !genero;
-    var ids = genero ? (a.genero || {})[$("alvos-genero").value] || [] : a[grupo] || [];
+    var escolhido = $("alvos-genero").value || "";
+    var nomeCurada = genero && escolhido.indexOf("curada:") === 0 ? escolhido.slice(7) : "";
+    var ids = genero ? (nomeCurada ? [] : (a.genero || {})[escolhido] || []) : a[grupo] || [];
     var lista = $("alvos-lista");
     lista.innerHTML = "";
     var n = 0;
-    var curada = (dados.alvos_curados || []).filter(function (c) { return c.alvo === grupo; })[0];
+    var curada = (dados.alvos_curados || []).filter(function (c) { return c.alvo === nomeCurada; })[0];
     if (grupo === "desejos" || curada) {
       (curada ? curada.itens : dados.desejos || []).forEach(function (w) {
         if (base.posse(w.ka, w.kt, null, []).tenho) return;
@@ -1257,7 +1263,7 @@
       lista.appendChild(itemDisco(d, true));
       n++;
     });
-    $("alvos-sobre").textContent = SOBRE_ALVOS[grupo] + " " + n + (n === 1 ? " disco." : " discos.") +
+    $("alvos-sobre").textContent = (curada ? SOBRE_ALVOS[curada.alvo] || "" : SOBRE_ALVOS[grupo]) + " " + n + (n === 1 ? " disco." : " discos.") +
       (a.gerado_em && !curada && grupo !== "desejos" ? " Lista de " + a.gerado_em.split("-").reverse().join(".") + "." : "");
   }
 
