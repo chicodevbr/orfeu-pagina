@@ -47,6 +47,10 @@
     this.colecaoEdicoes = dados.colecao_edicoes || {};
     // Cópia boa à venda por edição do Discogs: {id: [preço, data, "visto"|"fora"|"loja"]}.
     this.precosBons = dados.precos_bons || {};
+    // Disco novo à venda no Brasil, por álbum (ka|kt): o oficial [preço, data, loja]; o pirata, o
+    // selo e a loja (só aviso).
+    this.precosNovos = dados.precos_novos || {};
+    this.novosPiratas = dados.novos_piratas || {};
   }
   Base.prototype.artista = function (nome, k) {
     return this.artistas[k !== undefined ? k : chave(nome, true)] || null;
@@ -373,15 +377,27 @@
   function avaliar(disco, base, config) {
     var bom = disco.discogs && !disco.bom ? base.precosBons[disco.discogs] : null;
     if (bom) disco = Object.assign({}, disco, { bom: bom[0], bom_data: bom[1], bom_fonte: bom[2] });
+    if (disco.novo === undefined && disco.novo_pirata === undefined) {
+      var kn = chaves(disco);
+      var novo = base.precosNovos[kn.ka + "|" + kn.kt];
+      var pirata = base.novosPiratas[kn.ka + "|" + kn.kt];
+      if (novo) disco = Object.assign({}, disco, { novo: novo[0], novo_data: novo[1], novo_loja: novo[2] });
+      if (pirata) disco = Object.assign({}, disco, { novo_pirata: pirata });
+    }
     var piso = disco.ref;
     var suspeito = pisoSuspeito(piso, disco.nv, config);
     if (suspeito) disco = Object.assign({}, disco, { ref: null, ref_data: "" });
     var razoes = calcular(disco, base, config);
     var aposta = limiteAposta(disco, base, config);
     if (config.orcamento_mes) aposta = Math.min(aposta, Number(config.orcamento_mes));
+    // O novo oficial chegando em casa é o limite: usada mais cara que ele não compensa.
+    var novoEmCasa = disco.novo ? custoEmCasa(disco.novo, config) : null;
+    if (novoEmCasa !== null) aposta = Math.min(aposta, novoEmCasa);
     var gosto = razoes.filter(deGosto);
     var forte = gosto.some(function (r) { return r.forca === "forte"; });
     var teto = forte ? calcularTeto(disco, razoes, config) : gosto.length ? aposta : null;
+    if (novoEmCasa !== null && teto !== null) teto = Math.min(teto, novoEmCasa);
+    var tetoPeloNovo = teto !== null && teto === novoEmCasa;
     var avisos = [];
     var emCasa = null;
     if (disco.ano_edicao && disco.ano_obra && disco.ano_edicao - disco.ano_obra >= 10) {
@@ -394,6 +410,13 @@
       avisos.push("em casa: ~" + reais(emCasa) + " (" + m.texto + ")");
     } else if (!suspeito) {
       avisos.push("sem preço de referência no Discogs");
+    }
+    if (disco.novo && novoEmCasa !== null) {
+      avisos.push("novo oficial: " + reais(disco.novo) + " (" + (disco.novo_loja || "loja") +
+        (disco.novo_data ? ", " + disco.novo_data : "") + "), ~" + reais(novoEmCasa) + " em casa");
+    }
+    if (disco.novo_pirata) {
+      avisos.push("a edição nova à venda (" + disco.novo_pirata + ") é pirata: não serve de preço");
     }
     if (m && m.estimado && disco.ref && provavelExterior(disco.ref, config)) {
       avisos.push("o menor anúncio parece de fora (centavos quebrados): trazer de lá sairia ~" +
@@ -424,14 +447,19 @@
     }
     var fracao = config.teto.oportunidade;
     // Só com preço de cópia boa visto: a estimativa (±40%) não justifica passar do teto.
-    if (forte && m && !m.estimado && fracao && disco.preco <= emCasa * fracao) {
-      return v("Pega", "oportunidade única: " + reais(disco.preco) + " contra ~" + reais(emCasa) +
+    var emCasaRef = novoEmCasa !== null ? Math.min(emCasa, novoEmCasa) : emCasa;
+    if (forte && m && !m.estimado && fracao && disco.preco <= emCasaRef * fracao) {
+      return v("Pega", "oportunidade única: " + reais(disco.preco) + " contra ~" + reais(emCasaRef) +
         " em casa (acima do teto de " + reais(teto) + ", mas menos da metade do mercado)");
     }
     if (disco.preco <= aposta) return v("Aposta", reais(disco.preco) + " ≤ aposta de " + reais(aposta));
     if (disco.promo || teto === null) {
       return v("Confira", (disco.promo ? "promo" : "sem referência") + ": " + reais(disco.preco) +
         " passa de " + reais(limite));
+    }
+    if (tetoPeloNovo) {
+      return v("Tá caro", reais(disco.preco) + " passa de ~" + reais(teto) + ", o novo oficial em casa (" +
+        (disco.novo_loja || "loja") + "): melhor comprar novo");
     }
     return v("Tá caro", reais(disco.preco) + " passa do teto de " + reais(teto) + " em " + reais(disco.preco - teto));
   }
