@@ -1135,20 +1135,23 @@
       var lista = recentes().map(function (r) { vistos[r.d] = true; return discoPorId(r.d, r); });
       return lista.concat(meus.filter(function (c) { return !vistos[c.d]; })).slice(0, 12);
     }
+    // O ano também vale na busca ("roberto carlos 1995"): discos de mesmo nome se separam por ele.
     var palavras = termo.split(" ");
-    var bate = function (a, t) {
-      var palheiro = " " + O.chave(a + " " + t);
+    var bate = function (a, t, ano) {
+      var palheiro = " " + O.chave(a + " " + t + " " + (ano || ""));
       return palavras.every(function (p) { return palheiro.indexOf(p) >= 0; });
     };
-    var achados = meus.filter(function (c) { return bate(c.a, c.t); });
+    var achados = meus.filter(function (c) { return bate(c.a, c.t, c.ano); });
+    // Um disco de fora só some se for a mesma edição de um meu ou o mesmo álbum do mesmo ano;
+    // os vários "Roberto Carlos" (um por ano) aparecem cada um com o seu ano.
     var tenho = {};
-    meus.forEach(function (c) { tenho[c.k] = true; });
+    meus.forEach(function (c) { tenho[c.d] = true; tenho[c.k + "|" + (c.ano || "")] = true; });
     var vistosDeFora = {};
     indice.forEach(function (item) {
       var x = item.disco;
-      if (achados.length >= 12 || !x.discogs || !bate(x.a, x.t)) return;
-      var k = O.chave(x.a, true) + "|" + O.chave(x.t);
-      if (tenho[k] || vistosDeFora[k]) return;
+      if (achados.length >= 12 || !x.discogs || !bate(x.a, x.t, x.ano)) return;
+      var k = O.chave(x.a, true) + "|" + O.chave(x.t) + "|" + (x.ano || "");
+      if (tenho[x.discogs] || tenho[k] || vistosDeFora[k]) return;
       vistosDeFora[k] = true;
       achados.push(discoPorId(x.discogs));
     });
