@@ -464,6 +464,218 @@
     return v("Tá caro", reais(disco.preco) + " passa do teto de " + reais(teto) + " em " + reais(disco.preco - teto));
   }
 
+  /*
+   * O plano de compras (dados/plano.yaml): os discos caros que eu quero, um guia e não uma regra.
+   * `publico`: o que vem no dados.json (artista, título, o que conferir, se já comprei).
+   * `local`: o que só este aparelho sabe, por "ka|kt": mês (`quando`), limite (`ate`) e a mudança
+   * que ainda não voltou publicada (`s`; `a` e `t` num disco posto por aqui).
+   * Espelho de src/orfeu/plano.py; os casos de tests/casos_plano.yaml rodam nos dois lados.
+   */
+  var MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
+    "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+  function curto(v) { return reais(v).replace(/,00$/, ""); }
+
+  function Plano(publico, local) {
+    this.ano = (publico && publico.ano) || 0;
+    var discos = [], vistos = {};
+    local = local || {};
+    ((publico && publico.discos) || []).forEach(function (d) {
+      var k = d.ka + "|" + d.kt;
+      vistos[k] = true;
+      discos.push(Object.assign({ s: "quero" }, d, local[k] || {}, { k: k, a: d.a, t: d.t }));
+    });
+    Object.keys(local).forEach(function (k) {
+      var l = local[k];
+      if (vistos[k] || !l.t) return;
+      var ka = chave(l.a, true), kt = chave(l.t);
+      discos.push(Object.assign({ s: "quero" }, l, { k: k, ka: ka, kt: kt, kas: [ka], kts: [kt], ed: l.ed || [] }));
+    });
+    this.discos = discos.filter(function (d) { return d.s !== "fora"; });
+  }
+  Plano.prototype.achar = function (artista, titulo, discogs, prensagens) {
+    var ids = [discogs].concat(prensagens || []).filter(Boolean);
+    var noArtista = " " + chave(artista, true) + " ";
+    var kt = chave(titulo);
+    return this.discos.filter(function (d) {
+      return ids.some(function (i) { return d.ed.indexOf(i) >= 0; }) ||
+        (kt && d.kts.indexOf(kt) >= 0 && d.kas.some(function (a) { return noArtista.indexOf(" " + a + " ") >= 0; }));
+    })[0] || null;
+  };
+  Plano.prototype.abertos = function () {
+    return this.discos.filter(function (d) { return d.s === "quero"; })
+      .map(function (d, i) { return [d.quando || "9999", i, d]; })
+      .sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]; })
+      .map(function (x) { return x[2]; });
+  };
+  Plano.prototype.doMes = function (mes) {
+    return this.abertos().filter(function (d) { return d.quando === mes; });
+  };
+  Plano.prototype.mesLivre = function (depoisDe) {
+    for (var n = 1; n <= 12; n++) {
+      var mes = this.ano + "-" + (n < 10 ? "0" : "") + n;
+      if (mes > depoisDe && !this.doMes(mes).length) return mes;
+    }
+    return null;
+  };
+  Plano.prototype.nomeMes = function (mes) {
+    var nome = MESES[Number(mes.slice(5)) - 1];
+    return mes.slice(0, 4) === String(this.ano) ? nome : nome + " de " + mes.slice(0, 4);
+  };
+  // O próximo da lista, em uma frase: "Em janeiro, a ideia é Coisas."
+  Plano.prototype.proximo = function (mes) {
+    var abertos = this.abertos();
+    if (!abertos.length) return "";
+    var hoje = this.doMes(mes);
+    if (hoje.length) return "A ideia de " + this.nomeMes(mes) + " é " + listar(titulos(hoje)) + ".";
+    var p = abertos.filter(function (d) { return d.quando && d.quando > mes; })[0];
+    if (p) {
+      var juntos = titulos(this.doMes(p.quando));
+      return (juntos.length > 1 ? "Os próximos são " : "O próximo é ") + listar(juntos) + ", em " + this.nomeMes(p.quando) + ".";
+    }
+    return (abertos.length === 1 ? "Falta 1 disco" : "Faltam " + abertos.length + " discos") + ", sem pressa.";
+  };
+
+  function titulos(discos) { return discos.map(function (d) { return d.t; }); }
+  function listar(nomes) {
+    return nomes.length > 1 ? nomes.slice(0, -1).join(", ") + " e " + nomes[nomes.length - 1] : nomes.join("");
+  }
+
+  /*
+   * O lembrete de um disco aberto na busca: {tipo, titulo, texto}. `preco` null: ainda sem preço.
+   * ctx: {mes: "2027-03", barato: 70, veredito: "Pega"}. Só lembra: não muda o veredito.
+   */
+  function lembrete(plano, disco, preco, ctx) {
+    var d = plano.achar(disco.artista, disco.titulo, disco.discogs, disco.pr);
+    var ano = plano.ano;
+    if (d && d.s === "comprado") d = null;
+    if (!d) {
+      if (!plano.abertos().length) return null;
+      if (preco === null) {
+        return { tipo: "fora", titulo: "Fora do plano, e tudo bem", texto: plano.proximo(ctx.mes) };
+      }
+      if (ctx.veredito !== "Pega" && ctx.veredito !== "Aposta") {
+        return { tipo: "fora", titulo: "Fora do plano", texto: "Na dúvida, lembre: " + minuscula(plano.proximo(ctx.mes)) };
+      }
+      var doMes = preco > ctx.barato ? plano.doMes(ctx.mes) : [];
+      var para = plano.mesLivre(ctx.mes);
+      return {
+        tipo: "achado",
+        titulo: "Achado fora do plano",
+        texto: preco <= ctx.barato ? "Por " + curto(preco) + ", não mexe no plano."
+          : doMes.length ? "Se for este, " + listar(titulos(doMes)) + (doMes.length > 1 ? " podem" : " pode") +
+            (para ? " passar para " + plano.nomeMes(para) + ", que está livre." : " ficar sem data.")
+          : "Cabe sem mexer em nada. " + plano.proximo(ctx.mes),
+      };
+    }
+    if (disco.nao_oficial) {
+      return { tipo: "passou", titulo: "É do plano, mas esta edição é pirata", texto: d.cf ? "Confira: " + d.cf : "Vale esperar a oficial." };
+    }
+    var quando = d.s === "depois" ? "Você deixou para depois; se a hora for agora, ótimo."
+      : !d.quando ? ""
+      : d.quando === ctx.mes ? "É a ideia deste mês."
+      : d.quando < ctx.mes ? "Era a ideia de " + plano.nomeMes(d.quando) + " e segue de pé."
+      : "A ideia era " + plano.nomeMes(d.quando) + "; se a cópia for boa, dá para adiantar.";
+    if (preco === null || !d.ate) {
+      return {
+        tipo: "plano",
+        titulo: "Está no seu plano de " + ano,
+        texto: [d.ate ? "Até " + curto(d.ate) + "." : "", quando, d.cf ? "Confira: " + d.cf : ""].filter(Boolean).join(" "),
+      };
+    }
+    if (preco <= d.ate) {
+      return {
+        tipo: "cabe",
+        titulo: "É do plano, e cabe nele",
+        texto: [curto(preco) + ", com limite de " + curto(d.ate) + ".", quando].filter(Boolean).join(" "),
+      };
+    }
+    return {
+      tipo: "passou",
+      titulo: "É do plano, mas passa do limite",
+      texto: "São " + curto(preco - d.ate) + " acima dos " + curto(d.ate) +
+        " que você pensou. Dá para negociar, esperar outra cópia ou mudar o limite.",
+    };
+  }
+  function minuscula(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
+
+  // Depois do "Comprei": o que dizer e o que a compra mexe no plano (`mover`: {discos, para}).
+  // `d`: o disco do plano, já marcado como comprado em `plano`, ou null (compra de fora).
+  function aposCompra(plano, d, preco, ctx) {
+    var partes = [], titulo, mexe;
+    if (d) {
+      titulo = d.t + " é seu!";
+      if (d.ate && preco <= d.ate) partes.push(curto(preco) + ", dentro do limite de " + curto(d.ate) + ".");
+      else if (d.ate) partes.push("Passou " + curto(preco - d.ate) + " do limite, e tudo bem: o plano ajuda, não cobra.");
+      var faltam = plano.abertos().length;
+      partes.push(!faltam ? "Era o último do plano!" : (faltam === 1 ? "Falta 1" : "Faltam " + faltam) + " do plano.");
+      mexe = d.quando !== ctx.mes;
+    } else {
+      titulo = "Bem-vindo à coleção!";
+      mexe = preco > ctx.barato;
+    }
+    var doMes = mexe ? plano.doMes(ctx.mes) : [];
+    var mover = null;
+    if (doMes.length) {
+      var para = plano.mesLivre(ctx.mes);
+      partes.push("A ideia de " + plano.nomeMes(ctx.mes) + " era " + listar(titulos(doMes)) + ": se apertar, dá para " +
+        (para ? "passar para " + plano.nomeMes(para) + ", que está livre" : "deixar sem data") + ".");
+      mover = { discos: doMes.map(function (x) { return x.a + " – " + x.t; }), para: para };
+    } else if (!d) {
+      partes.push("Não estava no plano, que segue igual.");
+    }
+    return { titulo: titulo, texto: partes.join(" "), mover: mover };
+  }
+
+  // O texto de relatorios/plano-<ano>.md ("Artista – Título | 2027-01 | 250") → {k: {quando, ate}};
+  // linha que não dá para ler vai em `erros`. `textoDoPlano` faz o caminho de volta.
+  function lerTextoDoPlano(texto) {
+    var itens = {}, erros = [];
+    String(texto || "").split("\n").forEach(function (linha) {
+      if (!linha.trim() || /^\s*```/.test(linha)) return;
+      var campos = linha.split("|").map(function (c) { return c.trim(); });
+      var nome = /^(.+?)\s+[–—-]\s+(.+)$/.exec(campos[0]);
+      var mes = campos[1] || "";
+      var ate = campos[2] ? lerPreco(campos[2]) : null;
+      if (!nome || (mes && !/^20\d\d-(0[1-9]|1[0-2])$/.test(mes) && chave(mes) !== "sem data") || (campos[2] && !ate)) {
+        erros.push(linha.trim());
+        return;
+      }
+      itens[chave(nome[1], true) + "|" + chave(nome[2])] = { quando: /^20/.test(mes) ? mes : null, ate: ate };
+    });
+    return { itens: itens, erros: erros };
+  }
+  // "R$ 1.075", "1.075,50", "445" → número; o que não é preço → null.
+  function lerPreco(texto) {
+    var limpo = String(texto).replace(/[^\d.,]/g, "");
+    if (limpo.indexOf(",") >= 0) limpo = limpo.replace(/\./g, "").replace(",", ".");
+    else if (/^\d{1,3}(\.\d{3})+$/.test(limpo)) limpo = limpo.replace(/\./g, "");
+    var n = parseFloat(limpo);
+    return n > 0 ? arred(n) : null;
+  }
+  function textoDoPlano(plano) {
+    return plano.discos.filter(function (d) { return d.s !== "comprado"; }).map(function (d) {
+      return [d.a + " – " + d.t, d.quando || "sem data", d.ate ? String(d.ate).replace(".", ",") : ""]
+        .join(" | ").replace(/[ |]+$/, "");
+    }).join("\n");
+  }
+
+  // Tira do que o aparelho guardou a mudança que já voltou publicada; mês e limite ficam.
+  function conciliarPlano(publico, local) {
+    var novos = {}, porChave = {};
+    if (!publico || !publico.discos) return local || {};
+    publico.discos.forEach(function (d) { porChave[d.ka + "|" + d.kt] = d; });
+    Object.keys(local || {}).forEach(function (k) {
+      var l = Object.assign({}, local[k]), pub = porChave[k];
+      if (pub) {
+        delete l.a; delete l.t; delete l.ed;
+        if (l.s === (pub.s || "quero")) delete l.s;
+      } else if (!l.t || l.s === "fora") return; // saiu do plano: mês e limite não servem mais
+      if (Object.keys(l).length) novos[k] = l;
+    });
+    return novos;
+  }
+
   var api = {
     chave: chave,
     reais: reais,
@@ -480,6 +692,15 @@
     contaDoExterior: contaDoExterior,
     provavelExterior: provavelExterior,
     precoComDesconto: precoComDesconto,
+    curto: curto,
+    MESES: MESES,
+    Plano: Plano,
+    lembrete: lembrete,
+    aposCompra: aposCompra,
+    lerPreco: lerPreco,
+    lerTextoDoPlano: lerTextoDoPlano,
+    textoDoPlano: textoDoPlano,
+    conciliarPlano: conciliarPlano,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.Orfeu = api;

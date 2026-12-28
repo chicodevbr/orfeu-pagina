@@ -33,6 +33,7 @@
              spellcheck="false" enterkeyhint="search"
              placeholder="artista, título, nº do selo ou código de barras">
       <p class="tecnico dica-busca">Código de barras ou nº de catálogo do plástico: confere se é oficial.</p>
+      <a id="plano-linha" class="plano-linha" href="#alvos" hidden></a>
       <div id="recentes-garimpo" class="recentes" hidden></div>
       <div id="hoje" class="hoje" hidden>
         <button id="hoje-disco" class="hoje-disco" type="button">
@@ -111,9 +112,12 @@
         <label class="chave"><input id="promo" type="checkbox"><span>Promo</span></label>
       </div>
 
+      <div id="lembrete" class="lembrete" aria-live="polite" hidden></div>
+
       <p class="secao"><span class="secao-n">03</span>Veredito</p>
       <div id="veredito" aria-live="polite"></div>
       <button id="comprei" class="botao botao-principal" type="button" hidden>Comprei</button>
+      <div id="lembrete-compra" class="lembrete" aria-live="polite" hidden></div>
 
       <div id="importar" class="importar" hidden>
         <button id="importar-ver" class="botao" type="button">Importar? Edições e custo em casa</button>
@@ -138,7 +142,8 @@
       <p class="tecnico">Prensagens brasileiras que eu ainda não tenho. Preço: o menor anúncio do Discogs e, quando já vista, a cópia boa à venda no Brasil. Tocar abre o disco.</p>
       <fieldset class="segmentos">
         <legend class="visualmente-oculto">Quais alvos</legend>
-        <label><input type="radio" name="alvos-grupo" value="desejos" checked><span>Desejos</span></label>
+        <label><input type="radio" name="alvos-grupo" value="plano" checked><span>Plano</span></label>
+        <label><input type="radio" name="alvos-grupo" value="desejos"><span>Desejos</span></label>
         <label><input type="radio" name="alvos-grupo" value="surpresa"><span>Surpresa</span></label>
         <label><input type="radio" name="alvos-grupo" value="genero"><span>Gênero</span></label>
       </fieldset>
@@ -146,6 +151,17 @@
       <select id="alvos-genero" class="campo" hidden></select>
       <p id="alvos-sobre" class="tecnico"></p>
       <ul id="alvos-lista" class="lista-discos"></ul>
+      <details id="plano-privado" class="plano-privado">
+        <summary>Meses e limites (só neste aparelho)</summary>
+        <p class="tecnico">Esta página é pública: o mês e o limite de cada disco não vêm nela. Copie o
+          bloco do fim do relatório do plano, no GitHub, e cole aqui uma vez.</p>
+        <a id="plano-relatorio" class="tecnico" target="_blank" rel="noopener">Abrir o relatório do plano ↗</a>
+        <label class="rotulo" for="plano-texto">Um disco por linha</label>
+        <textarea id="plano-texto" class="campo" rows="6" autocomplete="off" autocapitalize="off"
+                  spellcheck="false" placeholder="Artista – Título | 2027-01 | 250"></textarea>
+        <button id="plano-guardar" class="botao" type="button">Guardar no aparelho</button>
+        <p id="plano-guardado" class="tecnico" aria-live="polite"></p>
+      </details>
     </section>
 
     <section id="sessao">
@@ -191,9 +207,9 @@
     </details>
 
     <details id="compras-aparelho">
-      <summary>Compras deste aparelho <span id="compras-n" class="contador"></span></summary>
-      <p class="tecnico">Cada compra abre o cadastro no GitHub. Sem sinal, ela fica aqui até você
-        mandar.</p>
+      <summary>Compras e plano deste aparelho <span id="compras-n" class="contador"></span></summary>
+      <p class="tecnico">Cada compra ou mudança do plano abre um formulário no GitHub. Sem sinal, ela
+        fica aqui até você mandar.</p>
       <ul id="compras"></ul>
     </details>
 

@@ -46,6 +46,16 @@
     });
   }
 
+  // Disco do plano que o catálogo não traz (Coisas) também entra na busca.
+  function juntarPlano(d) {
+    var ids = {}, nomes = {};
+    d.discos.forEach(function (x) { if (x.discogs) ids[x.discogs] = true; nomes[x.ka + "|" + x.kt] = true; });
+    ((d.plano && d.plano.discos) || []).forEach(function (p) {
+      if (nomes[p.ka + "|" + p.kt] || p.ed.some(function (i) { return ids[i]; })) return;
+      d.discos.push({ a: p.a, t: p.t, ka: p.ka, kt: p.kt, ano: p.ano, selo: p.selo, catno: p.catno, origem: "plano" });
+    });
+  }
+
   function carregar() {
     fetch("dados.json")
       .then(function (r) { return r.json(); })
@@ -54,6 +64,7 @@
         // Sem desconto do pix no config (o preço digitado já é o pago), a chave "Pix −5%" some.
         $("pix").parentNode.hidden = !Number(d.config.desconto_pix);
         juntarDesejos(d);
+        juntarPlano(d);
         base = new O.Base(d);
         indice = d.discos.map(function (disco) {
           var palheiro = [disco.a, disco.t, disco.selo || "", disco.catno || ""].join(" ");
@@ -63,6 +74,7 @@
           d.discos.length.toLocaleString("pt-BR") + " DISCOS · " + d.gerado_em.split("-").reverse().join(".");
         prepararSurpresas();
         prepararSessao();
+        prepararPlano();
         prepararAlvos();
         if (q.value) buscar();
       })
@@ -411,7 +423,9 @@
     if (posse.tenho) detalhe += " · já tenho";
     else if (posse.homonimo) detalhe += " · tenho outro com este nome (" + posse.homonimo + ")";
     var linha = texto("span", detalhe, "tecnico");
-    if (!semSelo && !posse.tenho && alvoIds[d.discogs]) linha.appendChild(texto("span", "ALVO", "selo-alvo"));
+    var noPlano = !semSelo && !posse.tenho && discoNoPlano(d);
+    if (noPlano) linha.appendChild(texto("span", "PLANO", "selo-alvo"));
+    else if (!semSelo && !posse.tenho && alvoIds[d.discogs]) linha.appendChild(texto("span", "ALVO", "selo-alvo"));
     botao.appendChild(linha);
     botao.addEventListener("click", function () {
       // Da aba Alvos, o disco abre no Garimpo.
@@ -493,6 +507,7 @@
     var livre = !q.value.trim() && $("avaliacao").hidden;
     lugar.hidden = !lista.length || !livre;
     desenharHoje(livre);
+    desenharLinhaDoPlano(livre);
     if (lugar.hidden) return;
     lugar.appendChild(texto("p", "Últimos", "recentes-rotulo"));
     var linha = texto("div", null, "recentes-capas");
@@ -591,6 +606,8 @@
       $("ref").value = disco.ref && !O.pisoSuspeito(disco.ref, disco.nv, dados.config) ? disco.ref : "";
     }
     $("preco").value = "";
+    $("lembrete-compra").hidden = true;
+    formDoPlano = false;
     $("promo").checked = false;
     $("estado").value = "VG+";
     desenharConferir();
@@ -719,7 +736,7 @@
     saida.innerHTML = "";
     ultimo = null;
     $("comprei").hidden = true;
-    if (!atual || !base) return;
+    if (!atual || !base) { desenharLembrete(); return; }
     var etiqueta = numero("preco");
     if (etiqueta === null) {
       saida.appendChild(texto("p", "Digite o preço da etiqueta.", "vazio"));
@@ -728,6 +745,7 @@
         ? { artista: $("m-artista").value, titulo: $("m-titulo").value, preco: 0 }
         : Object.assign({ artista: atual.a, titulo: atual.t, preco: 0 }, atual);
       if (previa.artista || previa.titulo) desenharRazoes(saida, O.avaliar(previa, base, dados.config).razoes);
+      desenharLembrete();
       return;
     }
     var config = Object.assign({}, dados.config);
@@ -748,6 +766,7 @@
     var v = O.avaliar(disco, base, config);
     ultimo = { disco: disco, v: v, etiqueta: etiqueta };
     $("comprei").hidden = !(disco.artista && disco.titulo);
+    desenharLembrete();
     var classe = "v-" + O.chave(v.nome).replace(/ /g, "-");
     // Etiqueta cheia na cor do veredito + placa com o número que decide (teto ou aposta).
     var bloco = texto("div", null, "veredito " + classe);
@@ -836,7 +855,7 @@
     lista.forEach(function (c, i) {
       var li = texto("li");
       li.appendChild(texto("span", c.quando + " · " + c.rotulo));
-      var enviar = texto("a", "Cadastrar");
+      var enviar = texto("a", c.plano ? "Enviar" : "Cadastrar");
       enviar.href = c.url;
       enviar.target = "_blank";
       enviar.rel = "noopener";
@@ -854,6 +873,283 @@
     });
   }
 
+
+  // ---- O plano de compras (dados.plano + o que só este aparelho sabe): um guia, não uma regra. ----
+  // O lembrete aparece no disco aberto e depois do "Comprei". Mudar o plano vale na hora aqui e
+  // abre a issue "Plano", que grava em dados/plano.yaml (sem sinal, espera em "Compras e plano").
+  var plano = new O.Plano(null, null);
+  var formDoPlano = false; // o formulário aberto dentro do lembrete
+
+  function planoLocal() {
+    try { return JSON.parse(guardado("plano") || "{}"); } catch (e) { return {}; }
+  }
+  function guardarPlano(local) {
+    guardado("plano", Object.keys(local).length ? JSON.stringify(local) : null);
+    plano = new O.Plano(dados.plano, local);
+    desenharLinhaDoPlano(!q.value.trim() && $("avaliacao").hidden);
+  }
+  function mesAtual() { return isoDia(new Date()).slice(0, 7); }
+  function prepararPlano() {
+    guardarPlano(O.conciliarPlano(dados.plano, planoLocal()));
+    if (dados.plano && dados.plano.ano) {
+      $("plano-relatorio").href = REPOSITORIO + "/blob/main/relatorios/plano-" + dados.plano.ano + ".md";
+    }
+  }
+  // O disco (do catálogo ou ao vivo) está no plano, e ainda por comprar?
+  function discoNoPlano(d) {
+    var p = plano.achar(d.a, d.t, d.discogs, d.pr);
+    return p && p.s !== "comprado" ? p : null;
+  }
+  function discoAberto() {
+    if (!atual) return null;
+    return atual.manual
+      ? { artista: $("m-artista").value.trim(), titulo: $("m-titulo").value.trim() }
+      : { artista: atual.a, titulo: atual.t, discogs: atual.discogs, pr: atual.pr, nao_oficial: atual.nao_oficial };
+  }
+
+  // Uma linha no Garimpo: o que o plano pensou para o mês. Tocar abre Alvos › Plano.
+  function desenharLinhaDoPlano(livre) {
+    var linha = $("plano-linha");
+    var proximo = dados ? plano.proximo(mesAtual()) : "";
+    linha.hidden = !livre || !proximo;
+    linha.textContent = "Plano de " + plano.ano + ": " + proximo.charAt(0).toLowerCase() + proximo.slice(1).replace(/\.$/, "") + " →";
+  }
+  $("plano-linha").addEventListener("click", function () {
+    marcar("alvos-grupo", "plano");
+    desenharAlvos();
+  });
+
+  function blocoLembrete(lugar, l) {
+    lugar.innerHTML = "";
+    lugar.hidden = !l;
+    if (!l) return;
+    lugar.className = "lembrete" + (l.tipo ? " l-" + l.tipo : "");
+    lugar.appendChild(texto("b", l.titulo));
+    if (l.texto) lugar.appendChild(texto("p", l.texto));
+  }
+  function desenharLembrete() {
+    var lugar = $("lembrete");
+    var d = dados && discoAberto();
+    if (!d || !d.artista || !d.titulo || tenhoAberto(d)) { lugar.hidden = true; return; }
+    var preco = ultimo ? ultimo.disco.preco : null;
+    var l = O.lembrete(plano, d, preco, {
+      mes: mesAtual(), barato: dados.config.aposta.maximo_reconhecido, veredito: ultimo ? ultimo.v.nome : "",
+    });
+    if (formDoPlano && !lugar.hidden) {
+      // Digitar o preço não fecha o formulário: só o texto muda.
+      if (l) { lugar.querySelector("b").textContent = l.titulo; lugar.querySelector("p").textContent = l.texto; }
+      return;
+    }
+    blocoLembrete(lugar, l);
+    var item = plano.achar(d.artista, d.titulo, d.discogs, d.pr);
+    if (item && item.s === "comprado") item = null;
+    if (!l && !(dados.plano && dados.plano.ano)) return;
+    lugar.hidden = false;
+    var abrirForm = texto("button", item ? "Mudar no plano" : "Pôr no plano", "lembrete-acao");
+    abrirForm.type = "button";
+    abrirForm.addEventListener("click", function () {
+      formDoPlano = true;
+      abrirForm.remove();
+      lugar.appendChild(formPlano(item, d, function () {
+        formDoPlano = false;
+        desenharLembrete();
+      }));
+    });
+    lugar.appendChild(abrirForm);
+  }
+  function tenhoAberto(d) {
+    return !!base.posse(O.chave(d.artista, true), O.chave(d.titulo), d.discogs, d.pr || []).tenho;
+  }
+
+  // O formulário de mudança, na aba Plano e no disco aberto. `item`: o do plano, ou null (disco
+  // novo, `d`, que pode entrar no lugar de outro).
+  var contadorForm = 0;
+  function formPlano(item, d, pronto) {
+    var n = ++contadorForm;
+    var form = texto("div", null, "plano-form");
+    var campo = function (rotulo, el, id) {
+      var r = texto("label", rotulo, "rotulo");
+      el.id = id + "-" + n;
+      r.htmlFor = el.id;
+      form.appendChild(r);
+      form.appendChild(el);
+      return el;
+    };
+    var mes = texto("select", null, "campo");
+    var opcao = function (sel, valor, nome) { var o = texto("option", nome); o.value = valor; sel.appendChild(o); };
+    opcao(mes, "", "Sem data");
+    if (item && item.quando && item.quando.slice(0, 4) !== String(plano.ano)) opcao(mes, item.quando, plano.nomeMes(item.quando));
+    O.MESES.forEach(function (nome, i) { opcao(mes, plano.ano + "-" + doisDig(i + 1), nome); });
+    mes.value = (item && item.quando) || "";
+    campo("Quando", mes, "plano-mes");
+    var ate = texto("input", null, "campo");
+    ate.type = "text";
+    ate.inputMode = "decimal";
+    ate.autocomplete = "off";
+    ate.placeholder = "R$";
+    ate.value = item && item.ate ? String(item.ate).replace(".", ",") : "";
+    campo("Pague até", ate, "plano-ate");
+    var lugarDe = null;
+    if (!item) {
+      lugarDe = texto("select", null, "campo");
+      opcao(lugarDe, "", "Ninguém: entra a mais");
+      plano.abertos().forEach(function (p) { opcao(lugarDe, p.k, p.t); });
+      campo("No lugar de", lugarDe, "plano-lugar");
+    }
+    var botao = function (nome, classe, acao) {
+      var b = texto("button", nome, "botao" + (classe ? " " + classe : ""));
+      b.type = "button";
+      b.addEventListener("click", acao);
+      form.appendChild(b);
+    };
+    botao(item ? "Guardar mudança" : "Pôr no plano", "botao-principal", function () {
+      var limite = O.lerPreco(ate.value);
+      if (ate.value.trim() && !limite) { ate.focus(); return; }
+      var sai = lugarDe && lugarDe.value ? plano.discos.filter(function (p) { return p.k === lugarDe.value; })[0] : null;
+      mudarPlano({
+        mudanca: item && item.s === "quero" ? "Mudar mês ou limite" : "Pôr no plano",
+        itens: [item || { a: d.artista, t: d.titulo, ed: d.discogs ? [d.discogs] : [], novo: true }],
+        // No lugar de outro e sem mês escolhido: fica com o mês dele.
+        quando: mes.value || (sai && sai.quando) || null, ate: limite, sai: sai,
+      });
+      pronto();
+    });
+    if (item) {
+      if (item.s === "quero") botao("Deixar para depois", "", function () { mudarPlano({ mudanca: "Deixar para depois", itens: [item] }); pronto(); });
+      if (item.s !== "comprado") botao("Já comprei", "", function () { mudarPlano({ mudanca: "Já comprei", itens: [item] }); pronto(); });
+      botao("Tirar do plano", "", function () { mudarPlano({ mudanca: "Tirar do plano", itens: [item] }); pronto(); });
+    }
+    return form;
+  }
+
+  // Uma mudança: vale já neste aparelho, e a issue "Plano" leva para o repositório.
+  var SITUACAO = { "Pôr no plano": "quero", "Mudar mês ou limite": "quero", "Deixar para depois": "depois",
+    "Já comprei": "comprado", "Tirar do plano": "fora" };
+  function anotarNoAparelho(m) {
+    var local = planoLocal();
+    m.itens.forEach(function (i) {
+      var k = i.k || O.chave(i.a, true) + "|" + O.chave(i.t);
+      var l = Object.assign({}, local[k] || {}, { s: SITUACAO[m.mudanca] });
+      if (i.novo) { l.a = i.a; l.t = i.t; l.ed = i.ed; }
+      if ("quando" in m) l.quando = m.quando;
+      if (m.mudanca === "Deixar para depois") l.quando = null;
+      if (m.ate) l.ate = m.ate;
+      local[k] = l;
+    });
+    if (m.sai) local[m.sai.k] = Object.assign({}, local[m.sai.k] || {}, { s: "fora" });
+    guardarPlano(O.conciliarPlano(dados.plano, local));
+  }
+  function mudarPlano(m) {
+    anotarNoAparelho(m);
+    var nomes = m.itens.map(function (i) { return i.a + " – " + i.t; });
+    var url = urlPlano(m, nomes);
+    var lista = compras();
+    lista.unshift({ quando: new Date().toLocaleDateString("pt-BR"), rotulo: m.mudanca + ": " + nomes.join(", "), url: url, plano: true });
+    guardarCompras(lista);
+    desenharAlvos();
+    window.open(url, "_blank", "noopener");
+  }
+  function urlPlano(m, nomes) {
+    var campos = {
+      template: "plano.yml",
+      title: "Plano: " + m.mudanca.toLowerCase() + ", " + nomes.join(", "),
+      mudanca: m.mudanca,
+      discos: nomes.join("\n"),
+      quando: "quando" in m ? m.quando || "sem data" : "",
+      pague_ate: m.ate ? String(m.ate).replace(".", ",") : "",
+      no_lugar_de: m.sai ? m.sai.a + " – " + m.sai.t : "",
+      discogs: m.itens[0].novo && m.itens[0].ed.length ? String(m.itens[0].ed[0]) : "",
+    };
+    return REPOSITORIO + "/issues/new?" + Object.keys(campos)
+      .filter(function (k) { return campos[k]; })
+      .map(function (k) { return k + "=" + encodeURIComponent(campos[k]); })
+      .join("&");
+  }
+
+  // "Comprei": o disco do plano fica como comprado, e o lembrete diz o que a compra muda.
+  function lembrarDaCompra(u) {
+    var d = u.disco;
+    if (!plano.discos.length) return;
+    var item = plano.achar(d.artista, d.titulo, d.discogs, d.pr);
+    if (item && item.s === "comprado") return; // já contei esta compra (tocou duas vezes)
+    if (item) anotarNoAparelho({ mudanca: "Já comprei", itens: [item] });
+    var l = O.aposCompra(plano, item, d.preco, { mes: mesAtual(), barato: dados.config.aposta.maximo_reconhecido });
+    var lugar = $("lembrete-compra");
+    blocoLembrete(lugar, l);
+    $("lembrete").hidden = true;
+    if (l.mover) {
+      var b = texto("button", l.mover.para ? "Passar para " + plano.nomeMes(l.mover.para) : "Deixar sem data", "lembrete-acao");
+      b.type = "button";
+      b.addEventListener("click", function () {
+        var itens = plano.doMes(mesAtual());
+        mudarPlano(l.mover.para
+          ? { mudanca: "Mudar mês ou limite", itens: itens, quando: l.mover.para }
+          : { mudanca: "Deixar para depois", itens: itens });
+        blocoLembrete(lugar, { titulo: "Feito!", texto: "O plano já mudou aqui. Falta só enviar o formulário que abriu." });
+      });
+      lugar.appendChild(b);
+    }
+    desenharAlvos();
+  }
+
+  // Alvos › Plano: cada disco abre a ficha; "Mudar" abre o formulário ali mesmo.
+  function itemPlano(p) {
+    var li = texto("li", null, "plano-item");
+    var botao = texto("button");
+    botao.type = "button";
+    botao.appendChild(texto("span", p.t, "titulo"));
+    botao.appendChild(texto("span", p.a, "artista"));
+    var linha = texto("span", [p.s === "comprado" ? "" : p.quando ? plano.nomeMes(p.quando) : "sem data",
+      p.ate ? "até " + O.curto(p.ate) : ""].filter(Boolean).join(" · "), "tecnico");
+    if (p.s === "comprado") linha.appendChild(texto("span", "Comprado", "selo-fora"));
+    if (p.s === "depois") linha.appendChild(texto("span", "Para depois", "selo-fora"));
+    botao.appendChild(linha);
+    botao.addEventListener("click", function () {
+      var d = p.ed.map(function (i) { return discoPorDiscogs[i]; }).filter(Boolean)[0] ||
+        dados.discos.filter(function (x) { return x.ka === p.ka && x.kt === p.kt; })[0] ||
+        { a: p.a, t: p.t, ka: p.ka, kt: p.kt, origem: "plano" };
+      if (location.hash) { history.pushState(null, "", location.pathname + location.search); mostrarAba(); }
+      abrir(d);
+    });
+    li.appendChild(botao);
+    var mudar = texto("button", "Mudar", "plano-mudar");
+    mudar.type = "button";
+    mudar.setAttribute("aria-label", "Mudar no plano: " + p.t);
+    mudar.setAttribute("aria-expanded", "false");
+    mudar.addEventListener("click", function () {
+      var aberto = li.querySelector(".plano-form");
+      if (aberto) aberto.remove();
+      else li.appendChild(formPlano(p, null, function () {}));
+      mudar.setAttribute("aria-expanded", String(!aberto));
+    });
+    li.appendChild(mudar);
+    return li;
+  }
+  function desenharAbaPlano(lista) {
+    var abertos = plano.abertos();
+    var resto = function (s) { return plano.discos.filter(function (p) { return p.s === s; }); };
+    abertos.concat(resto("depois"), resto("comprado")).forEach(function (p) { lista.appendChild(itemPlano(p)); });
+    if (document.activeElement !== $("plano-texto")) $("plano-texto").value = O.textoDoPlano(plano);
+    $("plano-privado").open = $("plano-privado").open || (abertos.length > 0 && !plano.discos.some(function (p) { return p.ate || p.quando; }));
+    var comprados = resto("comprado").length;
+    return "Um guia, não uma regra: mude quando quiser. " + (abertos.length === 1 ? "Falta 1 disco" : "Faltam " + abertos.length + " discos") +
+      (comprados ? ", e " + comprados + (comprados === 1 ? " já veio" : " já vieram") : "") +
+      ". Para trocar ou pôr outro, busque o disco no Garimpo e toque em \"Pôr no plano\".";
+  }
+  $("plano-guardar").addEventListener("click", function () {
+    var r = O.lerTextoDoPlano($("plano-texto").value);
+    var local = planoLocal(), n = 0;
+    plano.discos.forEach(function (p) {
+      var lido = r.itens[p.k];
+      if (!lido) return;
+      local[p.k] = Object.assign({}, local[p.k] || {}, lido);
+      n++;
+    });
+    guardarPlano(local);
+    desenharAlvos();
+    $("plano-guardado").textContent = (n === 1 ? "1 disco guardado" : n + " discos guardados") + " neste aparelho." +
+      (r.erros.length ? " Não entendi: " + r.erros.join("; ") + "." : "");
+  });
 
   // ---- Ouvi: manda ao Last.fm e ao ListenBrainz o que tocou na vitrola (issue "Ouvi"). ----
   // A: no disco que eu tenho, o bloco "Ouvi". B: a sessão de escuta, vários discos em fila,
@@ -1251,6 +1547,11 @@
     var ids = genero ? (nomeCurada ? [] : (a.genero || {})[escolhido] || []) : a[grupo] || [];
     var lista = $("alvos-lista");
     lista.innerHTML = "";
+    $("plano-privado").hidden = grupo !== "plano";
+    if (grupo === "plano") {
+      $("alvos-sobre").textContent = desenharAbaPlano(lista);
+      return;
+    }
     var n = 0;
     var curada = (dados.alvos_curados || []).filter(function (c) { return c.alvo === nomeCurada; })[0];
     if (grupo === "desejos" || curada) {
@@ -1353,6 +1654,7 @@
       url: url,
     });
     guardarCompras(lista);
+    lembrarDaCompra(ultimo);
     window.open(url, "_blank", "noopener");
   });
   desenharCompras();
